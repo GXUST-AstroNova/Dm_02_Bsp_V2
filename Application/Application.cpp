@@ -5,10 +5,14 @@
 #include "dm_models.hpp"
 #include "m3508.hpp"
 #include "pid.hpp"
+#include "referee_service.hpp"
+
 namespace Application {
     vofa debug(&huart1);
     Dm4340 test(&hfdcan2,0x10,0x20);
     M3508 test2(&hfdcan1,1);
+    referee::RefereeService referee(
+        referee::bindPort<huart8, referee::LinkMode::Standard>());
     PositionalPID pid(2.70633115413388f, 23.543395974493f, 0.0317760653810761f, 6000.0f, 0.001f, 16384.0f);
     uint32_t loop_count = 0;
 }
@@ -21,6 +25,7 @@ void Application_Init() {
     Application::test.init(DmCanMode::BusDefault);
     Application::test.enable();
     if (!Application::test2.init()) Error_Handler();
+    if (!Application::referee.init()) Error_Handler();
     Application::debug.add(&Application::pid.measurement_);
     Application::debug.add(&Application::pid.target_);
     Application::debug.add(&Application::pid.output_);
