@@ -1,3 +1,5 @@
 add_subdirectory(Btb)
+add_subdirectory(transmission)
+add_subdirectory(gimbal)
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE vofa.cpp)
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
