@@ -31,7 +31,7 @@ inline USBD_CDC_HandleTypeDef *cdcHandle(void) {
 
 /** 环形队列下标推进 */
 inline uint8_t nextLine(uint8_t index) noexcept {
-    return static_cast<uint8_t>((index + 1U) % vofa::kMaxLines);
+    return static_cast<uint8_t>((index + 1U) % Vofa::kMaxLines);
 }
 
 /**
@@ -61,11 +61,11 @@ inline uint32_t byteTimeoutMs(const UART_HandleTypeDef *uart, uint16_t len) noex
 //   - 未开 D-Cache（main.c 只开了 I-Cache），所以不需要 SCB_CleanDCache；若将来开启
 //     D-Cache，必须在这里补 cache clean。
 // ===========================================================================
-static RAM_D2_SECTION uint8_t s_dma_tx[vofa::kMaxFrameBytes] {};
-static const vofa *s_dma_owner = nullptr;
+static RAM_D2_SECTION uint8_t s_dma_tx[Vofa::kMaxFrameBytes] {};
+static const Vofa *s_dma_owner = nullptr;
 
-vofa::vofa(UART_HandleTypeDef *uart) noexcept : uart_(uart) {}
-vofa::~vofa() noexcept {
+Vofa::Vofa(UART_HandleTypeDef *uart) noexcept : uart_(uart) {}
+Vofa::~Vofa() noexcept {
     if (s_dma_owner == this) {
         if (uart_->gState != HAL_UART_STATE_READY) {
             (void)HAL_UART_AbortTransmit(uart_);
@@ -74,7 +74,7 @@ vofa::~vofa() noexcept {
     }
 }
 
-void vofa::add(float (*getter)()) noexcept {
+void Vofa::add(float (*getter)()) noexcept {
     if (getter == nullptr) {
         return;
     }
@@ -83,7 +83,7 @@ void vofa::add(float (*getter)()) noexcept {
     }, reinterpret_cast<const void *>(getter));
 }
 
-void vofa::addReader(Reader read, const void *ctx) noexcept {
+void Vofa::addReader(Reader read, const void *ctx) noexcept {
     if (count_ >= kMaxChannels) {
         return;   // 表满，静默忽略
     }
@@ -92,14 +92,14 @@ void vofa::addReader(Reader read, const void *ctx) noexcept {
     ++count_;
 }
 
-void vofa::clear() noexcept {
+void Vofa::clear() noexcept {
     count_ = 0U;
 }
 
 // ===========================================================================
 // 单行调试文本
 // ===========================================================================
-bool vofa::print(const char *text) noexcept {
+bool Vofa::print(const char *text) noexcept {
     if (text == nullptr) {
         return false;
     }
@@ -146,7 +146,7 @@ bool vofa::print(const char *text) noexcept {
     return ok;
 }
 
-bool vofa::printf(const char *fmt, ...) noexcept {
+bool Vofa::printf(const char *fmt, ...) noexcept {
     if (fmt == nullptr) {
         return false;
     }
@@ -161,7 +161,7 @@ bool vofa::printf(const char *fmt, ...) noexcept {
     return print(buf);   // 截断 / 换行规整 / 补帧尾统一交给 print()
 }
 
-bool vofa::Is_Ready() const noexcept {
+bool Vofa::isReady() const noexcept {
     if (uart_ != nullptr) {
         return uart_->gState == HAL_UART_STATE_READY;
     }
@@ -173,7 +173,7 @@ bool vofa::Is_Ready() const noexcept {
     return ready;
 }
 
-uint8_t vofa::pendingTexts() const noexcept {
+uint8_t Vofa::pendingTexts() const noexcept {
     const uint32_t primask = __get_PRIMASK();
     __disable_irq();
     const uint8_t used = static_cast<uint8_t>((line_tail_ + kMaxLines - line_head_) % kMaxLines);
@@ -184,7 +184,7 @@ uint8_t vofa::pendingTexts() const noexcept {
     return static_cast<uint8_t>(used - (inflight ? 1U : 0U));
 }
 
-bool vofa::send() noexcept {
+bool Vofa::send() noexcept {
     // ---- 0) 串口后端的错误恢复、卡死看门狗与共享缓冲归属释放（都只被 send() 读写）----
     if (uart_ != nullptr) {
         if (uart_->gState == HAL_UART_STATE_ERROR) {

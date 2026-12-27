@@ -24,8 +24,8 @@ public:
     virtual ProcessResult process() = 0;
 
     [[nodiscard]] ImuFeedback feedback() const noexcept;
-    static constexpr std::uint32_t default_timeout_ms = 100;
-    [[nodiscard]] bool online(std::uint32_t timeout_ms = default_timeout_ms) const noexcept;
+    static constexpr std::uint32_t kDefaultTimeoutMs = 100;
+    [[nodiscard]] bool online(std::uint32_t timeout_ms = kDefaultTimeoutMs) const noexcept;
 
 protected:
     void publish(ImuFeedback sample) noexcept;

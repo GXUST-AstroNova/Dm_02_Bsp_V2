@@ -30,13 +30,13 @@
 //   HAL 的 UART 回调只有一个全局入口（HAL_UART_ErrorCallback /
 //   HAL_UARTEx_RxEventCallback），这两个强符号统一由 uart_bsp.cpp 定义并按
 //   huart 分发。本类在构造时把自己注册进 uart_bsp 的端口表：
-//       Register({huart_, this, rx_trampoline, error_trampoline,
-//                 stale_trampoline, recover_trampoline});
+//       Register({huart_, this, rxTrampoline, errorTrampoline,
+//                 staleTrampoline, recoverTrampoline});
 //   析构时 Unregister(this)。因此：
-//     - 中断里的 OnError 只做分类计数（PE/NE/FE/ORE/DMA）与 countError()，
+//     - 中断里的 onError 只做分类计数（PE/NE/FE/ORE/DMA）与 countError()，
 //       绝不在中断里 arm()；恢复动作交给 App 的故障定时器按策略调度。
 //     - App 通过 uart_bsp::Get(id) 拿到 is_stale / recover 函数指针，或直接
-//       调用本类的 Is_Stale() / Recover_Soft() / Recover_Hard()。
+//       调用本类的 isStale() / recoverSoft() / recoverHard()。
 //
 // ---------------------------------------------------------------------------
 // 帧格式（25 字节）
@@ -67,10 +67,10 @@ public:
     bool init() noexcept override;
 
 private:
-    static void rx_trampoline(void *ctx, UART_HandleTypeDef *huart, std::uint16_t size) noexcept;
-    static void error_trampoline(void *ctx, UART_HandleTypeDef *huart) noexcept;
-    static bool stale_trampoline(void *ctx, std::uint32_t now_ms) noexcept;
-    static bool recover_trampoline(void *ctx, bool hard) noexcept;
+    static void rxTrampoline(void *ctx, UART_HandleTypeDef *huart, std::uint16_t size) noexcept;
+    static void errorTrampoline(void *ctx, UART_HandleTypeDef *huart) noexcept;
+    static bool staleTrampoline(void *ctx, std::uint32_t now_ms) noexcept;
+    static bool recoverTrampoline(void *ctx, bool hard) noexcept;
 
     // -------------------- 协议常量 --------------------
     static constexpr uint8_t  kFrameSize = 25U;      ///< SBUS 定长帧
@@ -93,33 +93,33 @@ private:
     // -------------------- HAL 回调入口（由 uart_bsp 的 trampoline 调用） --------------------
 
     /** 对应 HAL_UARTEx_RxEventCallback；huart 不匹配时直接返回 */
-    void OnRxEvent(UART_HandleTypeDef *huart, uint16_t size) noexcept;
+    void onRxEvent(UART_HandleTypeDef *huart, uint16_t size) noexcept;
 
     /** 对应 HAL_UART_ErrorCallback；只做错误分类计数，不在这里 arm() */
-    void OnError(UART_HandleTypeDef *huart) noexcept;
+    void onError(UART_HandleTypeDef *huart) noexcept;
 
     // -------------------- 故障恢复（任务上下文调用） --------------------
 
     /** 软恢复：AbortReceive -> 重新挂载接收。返回重挂是否成功。 */
-    bool Recover_Soft() noexcept;
+    bool recoverSoft() noexcept;
 
     /**
      * 硬恢复：AbortReceive -> DeInit -> Init（复用句柄里的 Init 配置，
      * 不调用 MX_xxx_Init）-> 重新挂载接收。返回整套是否成功。
      */
-    bool Recover_Hard() noexcept;
+    bool recoverHard() noexcept;
 
     /**
      * 是否停帧：距最近一帧（或首次 arm）已经 >= kStaleMs。
      * 上电后从未收到帧也会在超时后返回 true，避免接收机静默时永不恢复。
      */
-    bool Is_Stale(uint32_t now_ms) const noexcept;
+    bool isStale(uint32_t now_ms) const noexcept;
 
     /**
      * 把一帧 25 字节 SBUS 数据解成 16 个 11 bit 通道值。
      * 只做位解包，不校验帧头/帧尾。
      */
-    static void Decode(const uint8_t *frame, uint16_t *out) noexcept;
+    static void decode(const uint8_t *frame, uint16_t *out) noexcept;
 
     int8_t arm() noexcept;
 

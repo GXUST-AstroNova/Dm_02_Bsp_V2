@@ -23,7 +23,7 @@ struct RcSnapshot {
     }
 
     /** 归一化到 -1~+1，中位 0，带死区；通道非法返回 0。 */
-    float Normalised(std::size_t ch, float deadband = 0.01f) const noexcept {
+    float normalised(std::size_t ch, float deadband = 0.01f) const noexcept {
         if (ch >= count || ch >= 16U || !(raw_min < raw_mid && raw_mid < raw_max)) {
             return 0.0f;
         }

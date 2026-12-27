@@ -23,15 +23,15 @@
 // 用法
 // ---------------------------------------------------------------------------
 //   static W25Qxx flash(&hospi2);
-//   if (flash.Init() != W25Qxx::Status::Ok) { /* JEDEC ID 不对，看 flash.jedecId() */ }
+//   if (flash.init() != W25Qxx::Status::Ok) { /* JEDEC ID 不对，看 flash.jedecId() */ }
 //
 //   uint8_t buf[256];
-//   flash.EraseSector(0x000000);
-//   flash.Write(buf, 0x000000, sizeof(buf));   // 任意长度，自动跨页
-//   flash.Read(buf, 0x000000, sizeof(buf));
+//   flash.eraseSector(0x000000);
+//   flash.write(buf, 0x000000, sizeof(buf));   // 任意长度，自动跨页
+//   flash.read(buf, 0x000000, sizeof(buf));
 //
 // 上板验收清单：
-//   Init() == Ok 且 jedecId() == 0xEF4017；
+//   init() == Ok 且 jedecId() == 0xEF4017；
 //   擦一个扇区 -> 读回全 0xFF；写 256 字节 -> 读回一致；再擦 -> 又全 0xFF。
 //
 // 单线程使用（无锁）；不做磨损均衡 / 文件系统，只提供裸读写擦。
@@ -78,34 +78,34 @@ public:
     // -------------------- 初始化与识别 --------------------
 
     /** 读 JEDEC ID 并比对 W25Q64（0xEF4017）；成功记 ready */
-    Status Init();
+    Status init();
 
     /** 读 JEDEC ID；通信失败返回 0 */
-    uint32_t ReadJedecId();
+    uint32_t readJedecId();
 
     // -------------------- 读 --------------------
 
     /** 任意长度读（0xEB，1-4-4 快速读） */
-    Status Read(uint8_t *buf, uint32_t addr, uint32_t len);
+    Status read(uint8_t *buf, uint32_t addr, uint32_t len);
 
     // -------------------- 写 --------------------
 
     /** 单页写：len <= 256 且不得跨页；写前必须已擦除 */
-    Status WritePage(const uint8_t *buf, uint32_t addr, uint16_t len);
+    Status writePage(const uint8_t *buf, uint32_t addr, uint16_t len);
 
     /** 任意长度写，自动按页拆分；写前必须已擦除 */
-    Status Write(const uint8_t *buf, uint32_t addr, uint32_t len);
+    Status write(const uint8_t *buf, uint32_t addr, uint32_t len);
 
     // -------------------- 擦 --------------------
 
-    Status EraseSector(uint32_t addr);     ///< 4 KB，0x20
-    Status EraseBlock32K(uint32_t addr);   ///< 32 KB，0x52
-    Status EraseBlock64K(uint32_t addr);   ///< 64 KB，0xD8
-    Status EraseChip();                    ///< 整片，0xC7（典型 20 s、最大 100 s）
+    Status eraseSector(uint32_t addr);     ///< 4 KB，0x20
+    Status eraseBlock32K(uint32_t addr);   ///< 32 KB，0x52
+    Status eraseBlock64K(uint32_t addr);   ///< 64 KB，0xD8
+    Status eraseChip();                    ///< 整片，0xC7（典型 20 s、最大 100 s）
 
     // -------------------- 状态 --------------------
 
-    bool     IsReady() const noexcept { return ready_; }
+    bool     isReady() const noexcept { return ready_; }
     uint32_t jedecId() const noexcept { return jedec_id_; }
     OSPI_HandleTypeDef *bus() const noexcept { return hospi_; }
 

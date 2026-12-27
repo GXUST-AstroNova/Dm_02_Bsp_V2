@@ -6,7 +6,7 @@ struct MotorFeedback {
     float single_turn_rad{};         // [-pi, pi)
     double multi_turn_rad{};         // includes the first encoder sample
     float velocity_rad_s{};
-    float torque_nm{};
+    float torque_nm{};               // N*m
     bool valid{};
     std::uint32_t last_rx_ms{};       // HAL tick when the driver accepted this frame; meaningful when valid.
 };

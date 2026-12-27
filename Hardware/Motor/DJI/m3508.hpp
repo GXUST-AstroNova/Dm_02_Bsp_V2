@@ -22,8 +22,8 @@ struct M3508Feedback : MotorFeedback {
 class M3508 final : public Motor {
 public:
     // Rotor-side N·m/A, inferred from the P19 output specification and reduction.
-    static constexpr float rotor_kt = 0.3f / (3591.0f / 187.0f);
-    M3508(FDCAN_HandleTypeDef* bus, uint8_t id, float torque_constant = rotor_kt) noexcept;
+    static constexpr float kRotorKt = 0.3f / (3591.0f / 187.0f);
+    M3508(FDCAN_HandleTypeDef* bus, uint8_t id, float torque_constant = kRotorKt) noexcept;
     ~M3508() override;
     [[nodiscard]] bool init() noexcept;   // ID 1..8; joins the group at zero current
     bool setTorque(float torque_nm) noexcept override;

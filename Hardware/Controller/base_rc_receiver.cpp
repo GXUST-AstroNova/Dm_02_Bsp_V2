@@ -8,7 +8,7 @@ RcSnapshot RcReceiver::snapshot() const noexcept {
 }
 
 float RcReceiver::channel(std::size_t index) const noexcept {
-    return snapshot().Normalised(index);
+    return snapshot().normalised(index);
 }
 
 bool RcReceiver::online(uint32_t timeout_ms) const noexcept {

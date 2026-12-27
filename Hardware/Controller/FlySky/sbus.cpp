@@ -2,12 +2,12 @@
 // 富斯 FS-iA6B SBUS 接收解码实现
 //
 // 接收链路：UART5 (PB12/RX) -> DMA1_Stream0 -> IDLE 中断 -> uart_bsp 分发 ->
-//           本类 OnRxEvent。回调处理顺序与 RM25 application.c:412-435 的
+//           本类 onRxEvent。回调处理顺序与 RM25 application.c:412-435 的
 //           DR16 完全一致。
 //
-// 故障链路：HAL_UART_ErrorCallback -> uart_bsp 分发 -> 本类 OnError（只记
-//           分类计数）; 恢复动作由 App 的故障定时器调用 Recover_Soft /
-//           Recover_Hard。
+// 故障链路：HAL_UART_ErrorCallback -> uart_bsp 分发 -> 本类 onError（只记
+//           分类计数）; 恢复动作由 App 的故障定时器调用 recoverSoft /
+//           recoverHard。
 //
 
 #include "sbus.h"
@@ -32,21 +32,21 @@ namespace {
 Sbus* active_receiver = nullptr; // one board DMA receive buffer
 }
 
-void Sbus::rx_trampoline(void *ctx, UART_HandleTypeDef *huart, std::uint16_t size) noexcept {
-    static_cast<Sbus *>(ctx)->OnRxEvent(huart, size);
+void Sbus::rxTrampoline(void *ctx, UART_HandleTypeDef *huart, std::uint16_t size) noexcept {
+    static_cast<Sbus *>(ctx)->onRxEvent(huart, size);
 }
 
-void Sbus::error_trampoline(void *ctx, UART_HandleTypeDef *huart) noexcept {
-    static_cast<Sbus *>(ctx)->OnError(huart);
+void Sbus::errorTrampoline(void *ctx, UART_HandleTypeDef *huart) noexcept {
+    static_cast<Sbus *>(ctx)->onError(huart);
 }
 
-bool Sbus::stale_trampoline(void *ctx, std::uint32_t now_ms) noexcept {
-    return static_cast<Sbus *>(ctx)->Is_Stale(now_ms);
+bool Sbus::staleTrampoline(void *ctx, std::uint32_t now_ms) noexcept {
+    return static_cast<Sbus *>(ctx)->isStale(now_ms);
 }
 
-bool Sbus::recover_trampoline(void *ctx, bool hard) noexcept {
+bool Sbus::recoverTrampoline(void *ctx, bool hard) noexcept {
     Sbus *self = static_cast<Sbus *>(ctx);
-    return hard ? self->Recover_Hard() : self->Recover_Soft();
+    return hard ? self->recoverHard() : self->recoverSoft();
 }
 
 
@@ -59,10 +59,10 @@ Sbus::Sbus(UART_HandleTypeDef *huart) noexcept : RcReceiver(kRawMin, kRawMid, kR
     // init() checks that this port can receive callbacks before arming DMA.
     const int8_t id = uart_bsp::Register({huart_,
                                           this,
-                                          rx_trampoline,
-                                          error_trampoline,
-                                          stale_trampoline,
-                                          recover_trampoline});
+                                          rxTrampoline,
+                                          errorTrampoline,
+                                          staleTrampoline,
+                                          recoverTrampoline});
     if (id >= 0) {
         port_id_ = static_cast<uint8_t>(id);
     }
@@ -105,7 +105,7 @@ bool Sbus::init() noexcept {
 // HAL 回调入口（由 uart_bsp 的 trampoline 调用）
 // ===========================================================================
 
-void Sbus::OnRxEvent(UART_HandleTypeDef *huart, uint16_t size) noexcept {
+void Sbus::onRxEvent(UART_HandleTypeDef *huart, uint16_t size) noexcept {
     if (huart != huart_ || active_receiver != this) {
         return;   // 不是本实例的串口
     }
@@ -145,14 +145,14 @@ void Sbus::OnRxEvent(UART_HandleTypeDef *huart, uint16_t size) noexcept {
     }
 
     uint16_t ch[kMaxChannels];
-    Decode(f, ch);
+    decode(f, ch);
     markUpdated(ch, kMaxChannels,
                 (f[23] & kFlagFail) != 0U,    // bit3 失控
                 (f[23] & kFlagLost) != 0U);   // bit2 丢帧
     setReady(true);
 }
 
-void Sbus::OnError(UART_HandleTypeDef *huart) noexcept {
+void Sbus::onError(UART_HandleTypeDef *huart) noexcept {
     if ((huart != nullptr) && (huart != huart_)) {
         return;   // 不是本实例的串口
     }
@@ -184,7 +184,7 @@ void Sbus::OnError(UART_HandleTypeDef *huart) noexcept {
 // 故障恢复（任务上下文）
 // ===========================================================================
 
-bool Sbus::Recover_Soft() noexcept {
+bool Sbus::recoverSoft() noexcept {
     if (active_receiver != this) {
         return false;
     }
@@ -205,7 +205,7 @@ bool Sbus::Recover_Soft() noexcept {
     return true;
 }
 
-bool Sbus::Recover_Hard() noexcept {
+bool Sbus::recoverHard() noexcept {
     if (active_receiver != this) {
         return false;
     }
@@ -227,7 +227,7 @@ bool Sbus::Recover_Hard() noexcept {
     return true;
 }
 
-bool Sbus::Is_Stale(uint32_t now_ms) const noexcept {
+bool Sbus::isStale(uint32_t now_ms) const noexcept {
     // 首次上电从未收到帧时，以最近一次 arm 的时刻作为起点；
     // 否则接收机静默时永远不进入恢复。
     const auto frame = snapshot();
@@ -239,7 +239,7 @@ bool Sbus::Is_Stale(uint32_t now_ms) const noexcept {
 // 位解包
 // ===========================================================================
 
-void Sbus::Decode(const uint8_t *frame, uint16_t *out) noexcept {
+void Sbus::decode(const uint8_t *frame, uint16_t *out) noexcept {
     if ((frame == nullptr) || (out == nullptr)) {
         return;
     }

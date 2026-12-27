@@ -121,7 +121,7 @@ W25Qxx::Status W25Qxx::waitMemReady(uint32_t timeout_ms) {
 
 // -------------------- 初始化与识别 --------------------
 
-uint32_t W25Qxx::ReadJedecId() {
+uint32_t W25Qxx::readJedecId() {
     if (hospi_ == nullptr) {
         return 0U;
     }
@@ -148,7 +148,7 @@ uint32_t W25Qxx::ReadJedecId() {
             static_cast<uint32_t>(buf[2]);
 }
 
-W25Qxx::Status W25Qxx::Init() {
+W25Qxx::Status W25Qxx::init() {
     ready_ = false;
     jedec_id_ = 0U;
 
@@ -156,7 +156,7 @@ W25Qxx::Status W25Qxx::Init() {
         return Status::ErrorInit;
     }
 
-    jedec_id_ = ReadJedecId();
+    jedec_id_ = readJedecId();
     if (jedec_id_ != kJedecIdW25Q64) {
         return Status::ErrorInit;
     }
@@ -167,7 +167,7 @@ W25Qxx::Status W25Qxx::Init() {
 
 // -------------------- 读 --------------------
 
-W25Qxx::Status W25Qxx::Read(uint8_t *buf, uint32_t addr, uint32_t len) {
+W25Qxx::Status W25Qxx::read(uint8_t *buf, uint32_t addr, uint32_t len) {
     if (buf == nullptr || len == 0U) {
         return Status::ErrorParam;
     }
@@ -201,7 +201,7 @@ W25Qxx::Status W25Qxx::Read(uint8_t *buf, uint32_t addr, uint32_t len) {
 
 // -------------------- 写 --------------------
 
-W25Qxx::Status W25Qxx::WritePage(const uint8_t *buf, uint32_t addr, uint16_t len) {
+W25Qxx::Status W25Qxx::writePage(const uint8_t *buf, uint32_t addr, uint16_t len) {
     if (buf == nullptr || len == 0U) {
         return Status::ErrorParam;
     }
@@ -243,7 +243,7 @@ W25Qxx::Status W25Qxx::WritePage(const uint8_t *buf, uint32_t addr, uint16_t len
     return waitMemReady(kDefaultTimeoutMs);
 }
 
-W25Qxx::Status W25Qxx::Write(const uint8_t *buf, uint32_t addr, uint32_t len) {
+W25Qxx::Status W25Qxx::write(const uint8_t *buf, uint32_t addr, uint32_t len) {
     if (buf == nullptr || len == 0U) {
         return Status::ErrorParam;
     }
@@ -263,7 +263,7 @@ W25Qxx::Status W25Qxx::Write(const uint8_t *buf, uint32_t addr, uint32_t len) {
             chunk = remaining;
         }
 
-        const Status st = WritePage(src, current_addr, static_cast<uint16_t>(chunk));
+        const Status st = writePage(src, current_addr, static_cast<uint16_t>(chunk));
         if (st != Status::Ok) {
             return st;
         }
@@ -298,7 +298,7 @@ W25Qxx::Status W25Qxx::eraseWithCmd(uint8_t instruction, uint32_t addr) {
     return waitMemReady(kDefaultTimeoutMs);
 }
 
-W25Qxx::Status W25Qxx::EraseSector(uint32_t addr) {
+W25Qxx::Status W25Qxx::eraseSector(uint32_t addr) {
     if (hospi_ == nullptr) {
         return Status::ErrorTransmit;
     }
@@ -308,7 +308,7 @@ W25Qxx::Status W25Qxx::EraseSector(uint32_t addr) {
     return eraseWithCmd(kCmdSectorErase, addr);
 }
 
-W25Qxx::Status W25Qxx::EraseBlock32K(uint32_t addr) {
+W25Qxx::Status W25Qxx::eraseBlock32K(uint32_t addr) {
     if (hospi_ == nullptr) {
         return Status::ErrorTransmit;
     }
@@ -318,7 +318,7 @@ W25Qxx::Status W25Qxx::EraseBlock32K(uint32_t addr) {
     return eraseWithCmd(kCmdBlockErase32K, addr);
 }
 
-W25Qxx::Status W25Qxx::EraseBlock64K(uint32_t addr) {
+W25Qxx::Status W25Qxx::eraseBlock64K(uint32_t addr) {
     if (hospi_ == nullptr) {
         return Status::ErrorTransmit;
     }
@@ -328,7 +328,7 @@ W25Qxx::Status W25Qxx::EraseBlock64K(uint32_t addr) {
     return eraseWithCmd(kCmdBlockErase64K, addr);
 }
 
-W25Qxx::Status W25Qxx::EraseChip() {
+W25Qxx::Status W25Qxx::eraseChip() {
     if (hospi_ == nullptr) {
         return Status::ErrorTransmit;
     }

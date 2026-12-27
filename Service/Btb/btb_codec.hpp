@@ -92,7 +92,7 @@ struct BtbCodec {
 template <typename T>
     requires(std::is_arithmetic_v<T> && !std::is_same_v<T, bool>)
 struct BtbCodec<T> {
-    using value_type = T;
+    using ValueType = T;
     static constexpr std::uint8_t kSize = static_cast<std::uint8_t>(sizeof(T));
 
     static bool encode(const T &v, std::uint8_t *out) noexcept {
@@ -131,13 +131,13 @@ struct BtbCodec<bool> {
 /** 0.001 m/s/LSB 的 int16 速度；业务值 float，越界/NaN/Inf 拒绝编码 */
 template <>
 struct BtbCodec<BtbMilliMps> {
-    using value_type = BtbMilliMps;
+    using ValueType = BtbMilliMps;
     static constexpr std::uint8_t kSize = 2U;
     static constexpr float kMin = -32.768f;
     static constexpr float kMax = 32.767f;
     static constexpr float kScale = 1000.0f;
 
-    static bool encode(const value_type &v, std::uint8_t *out) noexcept {
+    static bool encode(const ValueType &v, std::uint8_t *out) noexcept {
         if (!std::isfinite(v.value) || v.value < kMin || v.value > kMax) {
             return false;
         }
@@ -147,7 +147,7 @@ struct BtbCodec<BtbMilliMps> {
         return true;
     }
 
-    static bool decode(const std::uint8_t *in, value_type &v) noexcept {
+    static bool decode(const std::uint8_t *in, ValueType &v) noexcept {
         const auto raw = static_cast<std::uint16_t>(
             static_cast<std::uint16_t>(in[0]) |
             static_cast<std::uint16_t>(static_cast<std::uint16_t>(in[1]) << 8));
@@ -160,10 +160,10 @@ struct BtbCodec<BtbMilliMps> {
 /** 范围枚举：线上 1 字节，要求 Min..Max */
 template <typename EnumT, std::uint8_t Min, std::uint8_t Max>
 struct BtbCodec<BtbEnumU8<EnumT, Min, Max>> {
-    using value_type = BtbEnumU8<EnumT, Min, Max>;
+    using ValueType = BtbEnumU8<EnumT, Min, Max>;
     static constexpr std::uint8_t kSize = 1U;
 
-    static bool encode(const value_type &v, std::uint8_t *out) noexcept {
+    static bool encode(const ValueType &v, std::uint8_t *out) noexcept {
         const auto raw = static_cast<std::uint8_t>(v.value);
         if (raw < Min || raw > Max) {
             return false;
@@ -172,7 +172,7 @@ struct BtbCodec<BtbEnumU8<EnumT, Min, Max>> {
         return true;
     }
 
-    static bool decode(const std::uint8_t *in, value_type &v) noexcept {
+    static bool decode(const std::uint8_t *in, ValueType &v) noexcept {
         if (in[0] < Min || in[0] > Max) {
             return false;
         }
@@ -184,17 +184,17 @@ struct BtbCodec<BtbEnumU8<EnumT, Min, Max>> {
 /** 保留字节：编码写 0，解码校验全 0 */
 template <std::uint8_t N>
 struct BtbCodec<BtbPad<N>> {
-    using value_type = BtbPad<N>;
+    using ValueType = BtbPad<N>;
     static constexpr std::uint8_t kSize = N;
 
-    static bool encode(const value_type &, std::uint8_t *out) noexcept {
+    static bool encode(const ValueType &, std::uint8_t *out) noexcept {
         for (std::uint8_t i = 0; i < kSize; ++i) {
             out[i] = 0U;
         }
         return true;
     }
 
-    static bool decode(const std::uint8_t *in, value_type &v) noexcept {
+    static bool decode(const std::uint8_t *in, ValueType &v) noexcept {
         for (std::uint8_t i = 0; i < kSize; ++i) {
             if (in[i] != 0U) {
                 return false;

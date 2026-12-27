@@ -10,9 +10,9 @@ struct Group {
     std::array<M3508*, 8> slots{};
 };
 std::array<Group, 3> groups{};
-constexpr double radians_per_count = 2.0 * std::numbers::pi / 8192;
-constexpr int32_t max_current_raw = 16384;
-constexpr float raw_per_amp = max_current_raw / 20.0f;
+constexpr double kRadiansPerCount = 2.0 * std::numbers::pi / 8192;
+constexpr int32_t kMaxCurrentRaw = 16384;
+constexpr float kRawPerAmp = kMaxCurrentRaw / 20.0f;
 
 Group* findGroup(FDCAN_HandleTypeDef* bus) noexcept {
     for (auto& group : groups) {
@@ -57,14 +57,14 @@ bool M3508::setTorque(float torque_nm) noexcept {
     IrqGuard guard;
     if (!registered_) return false;
     const float amps = std::clamp(torque_nm / kt_, -20.0f, 20.0f);
-    current_target_ = static_cast<int16_t>(std::lround(amps * raw_per_amp));
+    current_target_ = static_cast<int16_t>(std::lround(amps * kRawPerAmp));
     return true;
 }
 
 bool M3508::setCurrentRaw(int32_t current_raw) noexcept {
     IrqGuard guard;
     if (!registered_) return false;
-    current_target_ = static_cast<int16_t>(std::clamp(current_raw, -max_current_raw, max_current_raw));
+    current_target_ = static_cast<int16_t>(std::clamp(current_raw, -kMaxCurrentRaw, kMaxCurrentRaw));
     return true;
 }
 
@@ -97,7 +97,7 @@ bool M3508::resetAccumulatedAngle() noexcept {
 M3508Feedback M3508::feedback() const noexcept {
     IrqGuard guard;
     return {feedback_, encoder_counts_, total_counts_, speed_rpm_, current_raw_,
-            current_raw_ / raw_per_amp, temperature_c_};
+            current_raw_ / kRawPerAmp, temperature_c_};
 }
 
 void M3508::receive(const motor_can::Payload& data) noexcept {
@@ -115,10 +115,10 @@ void M3508::receive(const motor_can::Payload& data) noexcept {
     speed_rpm_ = signedWord(data[2], data[3]);
     current_raw_ = signedWord(data[4], data[5]);
     temperature_c_ = data[6];
-    feedback_.single_turn_rad = (raw < 4096 ? raw : raw - 8192) * radians_per_count;
-    feedback_.multi_turn_rad = total_counts_ * radians_per_count;
+    feedback_.single_turn_rad = (raw < 4096 ? raw : raw - 8192) * kRadiansPerCount;
+    feedback_.multi_turn_rad = total_counts_ * kRadiansPerCount;
     feedback_.velocity_rad_s = speed_rpm_ * (std::numbers::pi_v<float> / 30);
-    feedback_.torque_nm = current_raw_ * (kt_ / raw_per_amp);
+    feedback_.torque_nm = current_raw_ * (kt_ / kRawPerAmp);
     feedback_.last_rx_ms = HAL_GetTick();
     feedback_.valid = true;
 }

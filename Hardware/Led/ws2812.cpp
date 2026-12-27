@@ -3,9 +3,9 @@
 Ws2812::Ws2812(SPI_HandleTypeDef *spi, const Config &config) noexcept
     : spi_(spi), config_(config), codec_(config.spi_clock_hz) {}
 
-bool Ws2812::Start_Transfer_() noexcept {
+bool Ws2812::startTransfer() noexcept {
     const uint16_t len =
-        codec_.Encode(&color_, 1U, config_.order, config_.brightness, tx_buf_,
+        codec_.encode(&color_, 1U, config_.order, config_.brightness, tx_buf_,
                       static_cast<uint16_t>(sizeof(tx_buf_)));
     if (len == 0U) {
         ++error_count_;
@@ -19,7 +19,7 @@ bool Ws2812::Start_Transfer_() noexcept {
     return true;
 }
 
-int8_t Ws2812::Init() noexcept {
+int8_t Ws2812::init() noexcept {
     if (ready_) {
         return 0;
     }
@@ -27,7 +27,7 @@ int8_t Ws2812::Init() noexcept {
         ++error_count_;
         return -1;
     }
-    if (!codec_.Ok()) {
+    if (!codec_.ok()) {
         ++error_count_;
         return -1;
     }
@@ -43,7 +43,7 @@ int8_t Ws2812::Init() noexcept {
 
     ready_ = true;
     color_ = LedColor{0U, 0U, 0U};
-    if (!Start_Transfer_()) {
+    if (!startTransfer()) {
         ready_ = false;
         return -1;
     }
@@ -52,22 +52,22 @@ int8_t Ws2812::Init() noexcept {
     return 0;
 }
 
-bool Ws2812::Set_Color(LedColor color) noexcept {
+bool Ws2812::setColor(LedColor color) noexcept {
     color_ = color;
     return ready_;
 }
 
-bool Ws2812::Show(uint32_t now_ms) noexcept {
+bool Ws2812::show(uint32_t now_ms) noexcept {
     if (!ready_ || spi_ == nullptr) {
         return false;
     }
-    if (Busy()) {
+    if (busy()) {
         return false;
     }
     const HAL_SPI_StateTypeDef state = HAL_SPI_GetState(spi_);
     if (state != HAL_SPI_STATE_READY) {
         ++error_count_;
-        (void)Recover(); // 错误态自动软复位；本次返回 false，下次 Show 重试
+        (void)recover(); // 错误态自动软复位；本次返回 false，下次 show 重试
         return false;
     }
     if (has_shown_ &&
@@ -75,7 +75,7 @@ bool Ws2812::Show(uint32_t now_ms) noexcept {
             (config_.min_interval_ms != 0U ? config_.min_interval_ms : 1U)) {
         return false;
     }
-    if (!Start_Transfer_()) {
+    if (!startTransfer()) {
         return false;
     }
     has_shown_ = true;
@@ -83,11 +83,11 @@ bool Ws2812::Show(uint32_t now_ms) noexcept {
     return true;
 }
 
-bool Ws2812::Recover() noexcept {
-    if (spi_ == nullptr || spi_->Instance != SPI6 || Busy()) {
+bool Ws2812::recover() noexcept {
+    if (spi_ == nullptr || spi_->Instance != SPI6 || busy()) {
         return false;
     }
-    // 无传输在途时的软复位：DeInit 只关外设/GPIO，Init 重新配置，均为寄存器操作，
+    // 无传输在途时的软复位：DeInit 只关外设/GPIO，init 重新配置，均为寄存器操作，
     // 不等待传输完成，因此不阻塞调用方。
     if (HAL_SPI_DeInit(spi_) != HAL_OK) {
         ++error_count_;
@@ -104,7 +104,7 @@ bool Ws2812::Recover() noexcept {
     return true;
 }
 
-bool Ws2812::Busy() const noexcept {
+bool Ws2812::busy() const noexcept {
     return spi_ != nullptr && HAL_SPI_GetState(spi_) == HAL_SPI_STATE_BUSY_TX;
 }
 

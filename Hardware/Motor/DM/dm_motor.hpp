@@ -17,8 +17,8 @@ enum class DmCanMode { BusDefault, Classic, FdBrs };
 // Register both 11-bit CAN identifiers before enable() and cyclic sendAll().
 class DmMotor : public Motor {
 public:
-    static constexpr float P_MAX = 12.5664f;
-    static constexpr float V_MAX = 45.0f;
+    static constexpr float kPMax = 12.5664f;
+    static constexpr float kVMax = 45.0f;
     ~DmMotor() override;
 
     [[nodiscard]] bool init(DmCanId command_id, DmCanId feedback_id,
@@ -45,7 +45,7 @@ protected:
     template<float TorqueMax>
     static consteval float checkedTorqueMax() {
         static_assert(TorqueMax > 0 && TorqueMax <= std::numeric_limits<float>::max(),
-                      "Set a finite, positive T_MAX for this DM motor model");
+                      "Set a finite, positive kTMax for this DM motor model");
         return TorqueMax;
     }
 
@@ -64,9 +64,9 @@ private:
     void receive(const motor_can::Payload& data) noexcept;
 
     FDCAN_HandleTypeDef* const bus_;
-    static constexpr uint16_t no_preset = 0xffff;
-    const uint16_t preset_command_id_ = no_preset;
-    const uint16_t preset_feedback_id_ = no_preset;
+    static constexpr uint16_t kNoPreset = 0xffff;
+    const uint16_t preset_command_id_ = kNoPreset;
+    const uint16_t preset_feedback_id_ = kNoPreset;
     const float t_max_;
     float torque_limit_;
     MitTarget target_{};

@@ -6,15 +6,15 @@
 // （定时器时钟 275 MHz → 计数 1 MHz → 4 kHz）。
 //
 // 非阻塞：
-//   - Hardware_Init() 只推导计数频率、置 ARPE、把 CCR 清 0 并启动 PWM，然后立即返回；
+//   - hardwareInit() 只推导计数频率、置 ARPE、把 CCR 清 0 并启动 PWM，然后立即返回；
 //   - 播放期间音调由 TIM12 硬件方波持续产生，软件不需要逐周期发送；
-//   - Play/Update/Stop 见 Buzzer 基类：只做比较和寄存器写，无 HAL_Delay/忙等。
+//   - play/update/stop 见 Buzzer 基类：只做比较和寄存器写，无 HAL_Delay/忙等。
 //
 // 用法：
 //   static PwmBuzzer buzzer(&htim12, PwmBuzzer::Config{});
-//   buzzer.Init();
-//   buzzer.Play(kSong, count, HAL_GetTick());   // 非阻塞
-//   // 主循环：buzzer.Update(HAL_GetTick());
+//   buzzer.init();
+//   buzzer.play(kSong, count, HAL_GetTick());   // 非阻塞
+//   // 主循环：buzzer.update(HAL_GetTick());
 //
 
 #ifndef DM_02_BSP_PWM_BUZZER_H
@@ -37,12 +37,12 @@ class PwmBuzzer final : public Buzzer {
     PwmBuzzer(TIM_HandleTypeDef *tim, const Config &config) noexcept;
 
     /** 实际使用的定时器计数频率（Hz），便于调试观察。 */
-    uint32_t Get_Tick_Hz() const noexcept { return tick_hz_; }
-    uint32_t Get_Error_Count() const noexcept { return error_count_; }
+    uint32_t getTickHz() const noexcept { return tick_hz_; }
+    uint32_t getErrorCount() const noexcept { return error_count_; }
 
   protected:
-    int8_t Hardware_Init() noexcept override;
-    void Apply_Tone(uint16_t freq_hz) noexcept override;
+    int8_t hardwareInit() noexcept override;
+    void applyTone(uint16_t freq_hz) noexcept override;
 
   private:
     TIM_HandleTypeDef *tim_ = nullptr;

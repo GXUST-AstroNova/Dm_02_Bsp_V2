@@ -5,7 +5,7 @@
 #include <numbers>
 
 namespace {
-constexpr float pi = std::numbers::pi_v<float>;
+constexpr float kPi = std::numbers::pi_v<float>;
 
 uint16_t encode(float value, float low, float high, uint16_t top) noexcept {
     const float fraction = (std::clamp(value, low, high) - low) / (high - low);
@@ -17,8 +17,8 @@ float decode(unsigned raw, float limit, unsigned top) noexcept {
 }
 
 float wrappedAngle(float value) noexcept {
-    float angle = std::remainder(value, 2.0f * pi);
-    return angle >= pi ? angle - 2.0f * pi : angle;
+    float angle = std::remainder(value, 2.0f * kPi);
+    return angle >= kPi ? angle - 2.0f * kPi : angle;
 }
 } // namespace
 
@@ -32,11 +32,11 @@ DmMotor::DmMotor(FDCAN_HandleTypeDef* bus, float t_max, DmCanId command_id, DmCa
       t_max_(t_max), torque_limit_(t_max) {}
 
 bool DmMotor::init(DmCanMode mode) noexcept {
-    return preset_command_id_ != no_preset && registerMotor(preset_command_id_, preset_feedback_id_, mode);
+    return preset_command_id_ != kNoPreset && registerMotor(preset_command_id_, preset_feedback_id_, mode);
 }
 
 bool DmMotor::init(DmCanId command_id, DmCanId feedback_id, DmCanMode mode) noexcept {
-    if (preset_command_id_ != no_preset &&
+    if (preset_command_id_ != kNoPreset &&
         (preset_command_id_ != command_id.value() || preset_feedback_id_ != feedback_id.value())) return false;
     return registerMotor(command_id.value(), feedback_id.value(), mode);
 }
@@ -128,8 +128,8 @@ bool DmMotor::setTorqueLimit(float limit_nm) noexcept {
 }
 
 bool DmMotor::cacheTarget(const MitTarget& target, float limit_nm) noexcept {
-    const unsigned p = encode(target.position_rad, -P_MAX, P_MAX, 65535);
-    const unsigned v = encode(target.velocity_rad_s, -V_MAX, V_MAX, 4095);
+    const unsigned p = encode(target.position_rad, -kPMax, kPMax, 65535);
+    const unsigned v = encode(target.velocity_rad_s, -kVMax, kVMax, 4095);
     const unsigned kp = encode(target.kp, 0, 500, 4095);
     const unsigned kd = encode(target.kd, 0, 5, 4095);
     const float ff = std::clamp(target.torque_ff_nm, -limit_nm, limit_nm);
@@ -172,18 +172,18 @@ bool DmMotor::dispatch(FDCAN_HandleTypeDef* bus, uint16_t feedback_id,
 }
 
 void DmMotor::receive(const motor_can::Payload& data) noexcept {
-    const float position = decode((data[1] << 8) | data[2], P_MAX, 65535);
+    const float position = decode((data[1] << 8) | data[2], kPMax, 65535);
     if (feedback_.valid) {
         // Unwrap the native MIT position range before folding any mechanical turn.
         // Successive valid samples must be less than half a mechanical turn apart.
-        const float delta = std::remainder(position - last_position_rad_, 2.0f * P_MAX);
+        const float delta = std::remainder(position - last_position_rad_, 2.0f * kPMax);
         feedback_.multi_turn_rad += wrappedAngle(delta);
     } else {
         feedback_.multi_turn_rad = position;
     }
     last_position_rad_ = position;
     feedback_.single_turn_rad = wrappedAngle(position);
-    feedback_.velocity_rad_s = decode((data[3] << 4) | (data[4] >> 4), V_MAX, 4095);
+    feedback_.velocity_rad_s = decode((data[3] << 4) | (data[4] >> 4), kVMax, 4095);
     feedback_.torque_nm = decode(((data[4] & 15) << 8) | data[5], t_max_, 4095);
     feedback_.last_rx_ms = HAL_GetTick();
     feedback_.valid = true;

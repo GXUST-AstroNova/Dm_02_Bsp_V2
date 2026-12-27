@@ -22,9 +22,9 @@ struct RefereePortBinding {
  */
 template <UART_HandleTypeDef& Uart, LinkMode Mode>
 consteval RefereePortBinding bindPort() {
-    constexpr std::uint32_t required_baud =
+    constexpr std::uint32_t kRequiredBaud =
         Mode == LinkMode::Standard ? 115200U : 921600U;
-    static_assert(ConfiguredUartBaud<&Uart>::value == required_baud,
+    static_assert(ConfiguredUartBaud<&Uart>::value == kRequiredBaud,
                   "Referee UART baud rate does not match the selected link mode");
     return {&Uart, Mode};
 }

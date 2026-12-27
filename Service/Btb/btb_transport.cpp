@@ -4,10 +4,10 @@
 
 namespace btb {
 namespace {
-constexpr unsigned chunk = 63;
+constexpr unsigned kChunk = 63;
 std::uint8_t wireLength(std::size_t used) noexcept {
-    const auto it = std::lower_bound(can_bus::fdLengths.begin(), can_bus::fdLengths.end(), used);
-    return it == can_bus::fdLengths.end() ? 0 : *it;
+    const auto it = std::lower_bound(can_bus::kFdLengths.begin(), can_bus::kFdLengths.end(), used);
+    return it == can_bus::kFdLengths.end() ? 0 : *it;
 }
 }
 
@@ -23,7 +23,7 @@ std::uint8_t encodeFrame(unsigned index, std::span<const std::uint8_t> payload,
     const unsigned header = count == 2 ? 1 : 0;
     if (header) {
         frame[0] = static_cast<std::uint8_t>(0x10 + index);
-        payload = index == 0 ? payload.first(chunk) : payload.subspan(chunk);
+        payload = index == 0 ? payload.first(kChunk) : payload.subspan(kChunk);
     }
     const auto length = wireLength(header + payload.size());
     const auto end = std::copy(payload.begin(), payload.end(), frame.begin() + header);
@@ -42,14 +42,14 @@ Reassembler::Result Reassembler::receive(std::span<const std::uint8_t> frame,
         return Result::complete;
     case 2:
         if (frame.size() == 64 && frame.front() == 0x10) {
-            std::copy_n(frame.begin() + 1, chunk, payload.begin());
+            std::copy_n(frame.begin() + 1, kChunk, payload.begin());
             waiting_ = true;
             first_ms_ = now_ms;
             return Result::incomplete;
         }
-        if (!has_first || frame.size() != wireLength(1 + payload.size() - chunk) ||
+        if (!has_first || frame.size() != wireLength(1 + payload.size() - kChunk) ||
             frame.front() != 0x11) return Result::error;
-        std::copy_n(frame.begin() + 1, payload.size() - chunk, payload.begin() + chunk);
+        std::copy_n(frame.begin() + 1, payload.size() - kChunk, payload.begin() + kChunk);
         return Result::complete;
     default:
         return Result::error;

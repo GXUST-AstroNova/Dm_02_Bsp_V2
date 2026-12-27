@@ -15,7 +15,7 @@ FDCAN2 的内核时钟为 80 MHz。仲裁段每位为 `2 × (1 + 32 + 7)` 个时
 
 - 达妙使用 `init(command_id, feedback_id)` 注册。第一个参数是发往电调的命令 ID（CAN ID），第二个是电调反馈帧的返回 ID（Master ID）。在构造和注册时都可以直接写整数字面量或 `constexpr` 整数。编译器在缩窄转换前检查两个 ID 是否都在 `0x000…0x7FF` 内。
 - 帧格式默认跟随总线。要显式选择经典 CAN 或 CAN FD + BRS，第三个参数传 `DmCanMode::Classic` 或 `DmCanMode::FdBrs`。原有 `Dm4310 joint(&hfdcan2, command_id, feedback_id)` 写法仍可用，随后调用 `joint.init()` 或 `joint.init(mode)` 注册构造时给定的地址。
-- 各型号直接继承 `DmMotor`。在 `Motor/DM/dm_models.hpp` 中填写与该型号电调寄存器一致的 `T_MAX`。构造该型号时编译器要求它是有限正数，未使用的型号可以保留占位值。各型号共用 `P_MAX = 12.5664 rad` 和 `V_MAX = 45 rad/s`。
+- 各型号直接继承 `DmMotor`。在 `Motor/DM/dm_models.hpp` 中填写与该型号电调寄存器一致的 `kTMax`。构造该型号时编译器要求它是有限正数，未使用的型号可以保留占位值。各型号共用 `kPMax = 12.5664 rad` 和 `kVMax = 45 rad/s`。
 - 每台电机独立声明和注册。同一总线上的命令 ID 必须唯一。共用返回 ID 时，命令 ID 的低四位须能区分反馈。运行时遇到这些冲突、重复注册时改绑、总线模式不匹配或注册表已满，`init()` 返回 `false`。不同总线可复用同一组 ID。
 - 一个业务对象写入每台电机的目标，观察方读取 `feedback()` 快照。角速度为 rad/s，力矩为 N·m。首帧前 `valid` 为假。单圈角范围为 `[−π, π)`，累计角包含首帧原始角。连续解圈要求相邻有效采样之间的机械位移小于半圈。
 

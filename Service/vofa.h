@@ -11,8 +11,8 @@
  * VOFA+ JustFloat 调试输出：采样帧 + 单行调试文本帧。
  *
  * 用法：
- *   static vofa dbg;                                    // 默认 USB CDC
- *   static vofa dbg(&huart1);                           // 串口调试（构造注入）
+ *   static Vofa dbg;                                    // 默认 USB CDC
+ *   static Vofa dbg(&huart1);                           // 串口调试（构造注入）
  *   dbg.add(&some_float_var);                           // 任意标量变量指针
  *   dbg.add(+[]() -> float { return m.Get_Rpm(); });    // 无参取值函数（无捕获 lambda 亦可）
  *   dbg.print("imu ready");                             // [任意上下文] 入队一行调试文本
@@ -45,7 +45,7 @@
  * @warning print() / printf() 会立即拷贝文本，调用方不必保持字符串存活。
  *
  * @note USB OTG HS 为从模式（usbd_conf.c: dma_enable = DISABLE），缓冲区由 CPU 搬运；
- *       UART 后端也由 vofa 持有缓冲区。本工程 .data/.bss 在 DTCM(0x20000000)，DMA1 读不到，
+ *       UART 后端也由 Vofa 持有缓冲区。本工程 .data/.bss 在 DTCM(0x20000000)，DMA1 读不到，
  *       所以 DMA 发送前必须把整包拷到 RAM_D2_SECTION 暂存（见 vofa.cpp 的 s_dma_tx）。
  *
  * @warning 阻塞回退只能在主循环上下文（Application_Loop 的 1 ms 门限）调用：HAL_UART_Transmit 用
@@ -54,7 +54,7 @@
  *          （若把调试口降到 115200，则分别为 2.4 ms / 5.9 ms，会明显吃掉 1 ms 节拍）。
  *          只有确实没有 TX DMA 的端口/移植场景才应走到这条路径。
  */
-class vofa {
+class Vofa {
 public:
     /** 通道数上限：JustFloat 帧 = N*4 + 4 字节，16 通道即 68 字节 */
     static constexpr uint8_t kMaxChannels = 16U;
@@ -78,10 +78,10 @@ public:
     static constexpr uint16_t kBusyAbortTicks = 100U;
 
     /** uart == nullptr 使用 USB CDC；否则使用该 UART 发送。 */
-    explicit vofa(UART_HandleTypeDef *uart = nullptr) noexcept;
-    ~vofa() noexcept;
-    vofa(const vofa &) = delete;
-    vofa &operator=(const vofa &) = delete;
+    explicit Vofa(UART_HandleTypeDef *uart = nullptr) noexcept;
+    ~Vofa() noexcept;
+    Vofa(const Vofa &) = delete;
+    Vofa &operator=(const Vofa &) = delete;
 
     /**
      * 登记一个标量变量（float / int16 / uint16 / int32 / uint32 / double …）。
@@ -131,16 +131,16 @@ public:
      * 当前链路是否可发送：USB 已枚举/CDC 空闲，或 UART gState == READY。
      * 只有为 true 时 send() 才可能真正把包发出去。
      */
-    bool Is_Ready() const noexcept;
+    bool isReady() const noexcept;
 
     /** 调试链路句柄；nullptr 表示 USB CDC。 */
-    UART_HandleTypeDef *Uart() const noexcept { return uart_; }
+    UART_HandleTypeDef *uart() const noexcept { return uart_; }
 
     /**
      * 串口后端是否走 DMA 发送：uart != nullptr 且该 UART 已链接 TX DMA（hdmatx）。
      * 为 false 的串口后端回退阻塞发送；USB CDC 后端的返回值为 false。
      */
-    bool UsesDmaTx() const noexcept {
+    bool usesDmaTx() const noexcept {
         return (uart_ != nullptr) && (uart_->hdmatx != nullptr);
     }
 

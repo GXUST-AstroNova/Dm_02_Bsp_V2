@@ -19,8 +19,8 @@ bool FusionService::update(const ImuFeedback& sample) noexcept {
     if (have_sample_) {
         // Forward deltas occupy the lower half of each wrapping counter's range.
         const std::uint32_t seq_delta = sample.sequence - last_sequence_;
-        constexpr std::uint32_t half_range = 1u << 31;
-        if (seq_delta == 0 || seq_delta >= half_range || elapsed_ms == 0 || elapsed_ms >= half_range)
+        constexpr std::uint32_t kHalfRange = 1u << 31;
+        if (seq_delta == 0 || seq_delta >= kHalfRange || elapsed_ms == 0 || elapsed_ms >= kHalfRange)
             return false;
     }
 
@@ -33,7 +33,7 @@ bool FusionService::update(const ImuFeedback& sample) noexcept {
 
     last_sequence_ = sample.sequence;
     last_sample_ms_ = sample.sample_time_ms;
-    if (!have_sample_ || elapsed_ms > Imu::default_timeout_ms) {
+    if (!have_sample_ || elapsed_ms > Imu::kDefaultTimeoutMs) {
         have_sample_ = true;
         return false;
     }

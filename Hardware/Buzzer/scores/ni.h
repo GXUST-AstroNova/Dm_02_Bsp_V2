@@ -8,8 +8,8 @@
 //
 // 用法（Hardware/Buzzer 已在 include 路径）：
 //   #include "scores/ni.h"
-//   buzzer.Play(kNiSong, kNiSongCount, HAL_GetTick());
-//   // 主循环：buzzer.Update(HAL_GetTick());
+//   buzzer.play(kNiSong, kNiSongCount, HAL_GetTick());
+//   // 主循环：buzzer.update(HAL_GetTick());
 
 #ifndef DM_02_BSP_BUZZER_SCORES_NI_H
 #define DM_02_BSP_BUZZER_SCORES_NI_H

@@ -8,8 +8,8 @@
 // 全部落在 WS2812B 数据手册容差内。
 //
 // 编码器在构造时按实际 SPI 时钟自动推导 N/h0/h1，并做 WS2812B 容差校验；
-// 若 SPI 时钟被改成不满足时序的值（例如 3 MHz），Ok() 为 false，
-// 驱动 Init() 会直接失败，避免“能显示但颜色/位置不可信”的隐性错误。
+// 若 SPI 时钟被改成不满足时序的值（例如 3 MHz），ok() 为 false，
+// 驱动 init() 会直接失败，避免“能显示但颜色/位置不可信”的隐性错误。
 //
 
 #ifndef DM_02_BSP_WS2812_CODEC_H
@@ -53,12 +53,12 @@ class Ws2812Codec {
     explicit Ws2812Codec(uint32_t spi_clock_hz) noexcept;
 
     /** 时序是否合法（SPI 时钟可生成合规的 WS2812 波形）。 */
-    bool Ok() const noexcept { return ok_; }
+    bool ok() const noexcept { return ok_; }
 
-    const Timing &Get_Timing() const noexcept { return timing_; }
+    const Timing &getTiming() const noexcept { return timing_; }
 
     /** 编码每个像素占用的字节数（= 3 * N；6 MHz 时为 24）。 */
-    uint16_t Bytes_Per_Led() const noexcept { return bytes_per_led_; }
+    uint16_t bytesPerLed() const noexcept { return bytes_per_led_; }
 
     /**
      * 把 pixels[0..count) 编码成 SPI 字节流（WS2812 高位先出，颜色顺序按 order）。
@@ -67,11 +67,11 @@ class Ws2812Codec {
      * @param out_size   缓冲区容量（字节）
      * @return 写入字节数；0 = 参数非法/容量不足/编码器未就绪
      */
-    uint16_t Encode(const LedColor *pixels, uint16_t count, LedColorOrder order,
+    uint16_t encode(const LedColor *pixels, uint16_t count, LedColorOrder order,
                     uint8_t brightness, uint8_t *out, uint16_t out_size) const noexcept;
 
   private:
-    static uint8_t Scale_(uint8_t value, uint8_t brightness) noexcept;
+    static uint8_t scale(uint8_t value, uint8_t brightness) noexcept;
 
     bool ok_ = false;
     Timing timing_{};

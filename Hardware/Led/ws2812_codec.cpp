@@ -64,11 +64,11 @@ Ws2812Codec::Ws2812Codec(uint32_t spi_clock_hz) noexcept {
     ok_ = true;
 }
 
-uint8_t Ws2812Codec::Scale_(uint8_t value, uint8_t brightness) noexcept {
+uint8_t Ws2812Codec::scale(uint8_t value, uint8_t brightness) noexcept {
     return static_cast<uint8_t>((static_cast<uint16_t>(value) * brightness + 127U) / 255U);
 }
 
-uint16_t Ws2812Codec::Encode(const LedColor *pixels, uint16_t count, LedColorOrder order,
+uint16_t Ws2812Codec::encode(const LedColor *pixels, uint16_t count, LedColorOrder order,
                              uint8_t brightness, uint8_t *out, uint16_t out_size) const noexcept {
     if (!ok_ || pixels == nullptr || out == nullptr || count == 0U) {
         return 0U;
@@ -97,8 +97,8 @@ uint16_t Ws2812Codec::Encode(const LedColor *pixels, uint16_t count, LedColorOrd
 
     for (uint16_t i = 0U; i < count; ++i) {
         const LedColor &c = pixels[i];
-        const uint8_t rgb[3] = {Scale_(c.r, brightness), Scale_(c.g, brightness),
-                                Scale_(c.b, brightness)};
+        const uint8_t rgb[3] = {scale(c.r, brightness), scale(c.g, brightness),
+                                scale(c.b, brightness)};
         for (uint8_t k = 0U; k < 3U; ++k) {
             const uint8_t value = rgb[channel[k]];
             for (int bit = 7; bit >= 0; --bit) {

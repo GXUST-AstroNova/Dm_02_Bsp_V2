@@ -16,7 +16,7 @@ uint32_t Apb1_Timer_Clock_Hz() noexcept {
 PwmBuzzer::PwmBuzzer(TIM_HandleTypeDef *tim, const Config &config) noexcept
     : Buzzer(config.min_hz, config.max_hz), tim_(tim), config_(config) {}
 
-int8_t PwmBuzzer::Hardware_Init() noexcept {
+int8_t PwmBuzzer::hardwareInit() noexcept {
     if (tim_ == nullptr || tim_->Instance == nullptr) {
         ++error_count_;
         return -1;
@@ -41,7 +41,7 @@ int8_t PwmBuzzer::Hardware_Init() noexcept {
 
     // ARR 预装载：换音时在下一个更新事件生效，减少毛刺（只改 CR1，不动生成代码）。
     tim_->Instance->CR1 |= TIM_CR1_ARPE;
-    // CCR 关闭预装载：Stop/静音与换占空比立即生效（最多一次 PWM 周期内的边沿抖动，
+    // CCR 关闭预装载：stop/静音与换占空比立即生效（最多一次 PWM 周期内的边沿抖动，
     // 对蜂鸣器可忽略），避免“停止后还要等一个低频周期才安静”。
     tim_->Instance->CCMR1 &= ~TIM_CCMR1_OC2PE;
 
@@ -54,7 +54,7 @@ int8_t PwmBuzzer::Hardware_Init() noexcept {
     return 0;
 }
 
-void PwmBuzzer::Apply_Tone(uint16_t freq_hz) noexcept {
+void PwmBuzzer::applyTone(uint16_t freq_hz) noexcept {
     if (tim_ == nullptr || tick_hz_ == 0U) {
         return;
     }

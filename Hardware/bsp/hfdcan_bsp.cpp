@@ -11,16 +11,16 @@ struct FdSubscription {
     void* context;
     can_bus::FdReceiver receive;
 };
-std::array<FdSubscription, 8> fdSubscriptions{};
+std::array<FdSubscription, 8> fd_subscriptions{};
 
 bool dispatchFd(FDCAN_HandleTypeDef* bus, const FDCAN_RxHeaderTypeDef& header,
                 const std::array<uint8_t, 64>& buffer) noexcept {
     if (header.IdType != FDCAN_STANDARD_ID || header.RxFrameType != FDCAN_DATA_FRAME ||
-        header.FDFormat != FDCAN_FD_CAN || header.DataLength >= can_bus::fdLengths.size() ||
+        header.FDFormat != FDCAN_FD_CAN || header.DataLength >= can_bus::kFdLengths.size() ||
         header.BitRateSwitch != (motor_can::usesFdBrs(bus) ? FDCAN_BRS_ON : FDCAN_BRS_OFF)) return false;
-    for (const auto& entry : fdSubscriptions) {
+    for (const auto& entry : fd_subscriptions) {
         if (entry.bus == bus && entry.id == header.Identifier) {
-            entry.receive(entry.context, std::span(buffer).first(can_bus::fdLengths[header.DataLength]));
+            entry.receive(entry.context, std::span(buffer).first(can_bus::kFdLengths[header.DataLength]));
             return true;
         }
     }
@@ -65,7 +65,7 @@ bool can_bus::subscribeFd(FDCAN_HandleTypeDef& bus, uint32_t id, void* context, 
     if (!context || !receive || id > 0x7ff || bus.Init.FrameFormat == FDCAN_FRAME_CLASSIC) return false;
     IrqGuard guard;
     FdSubscription* freeSlot = nullptr;
-    for (auto& entry : fdSubscriptions) {
+    for (auto& entry : fd_subscriptions) {
         if ((entry.bus == &bus && entry.id == id) || entry.context == context) {
             return false;
         }
@@ -77,7 +77,7 @@ bool can_bus::subscribeFd(FDCAN_HandleTypeDef& bus, uint32_t id, void* context, 
 
 void can_bus::unsubscribeFd(void* context) noexcept {
     IrqGuard guard;
-    for (auto& entry : fdSubscriptions) {
+    for (auto& entry : fd_subscriptions) {
         if (entry.context == context) entry = {};
     }
 }
@@ -88,14 +88,14 @@ uint32_t can_bus::txSlots(FDCAN_HandleTypeDef& bus) noexcept {
 
 bool can_bus::enqueueFd(FDCAN_HandleTypeDef& bus, uint32_t id, std::span<const uint8_t, 64> buffer,
                         uint8_t length) noexcept {
-    const auto dlc = std::find(fdLengths.begin(), fdLengths.end(), length);
-    if (dlc == fdLengths.end() || id > 0x7ff || bus.Init.FrameFormat == FDCAN_FRAME_CLASSIC ||
+    const auto dlc = std::find(kFdLengths.begin(), kFdLengths.end(), length);
+    if (dlc == kFdLengths.end() || id > 0x7ff || bus.Init.FrameFormat == FDCAN_FRAME_CLASSIC ||
         bus.Init.TxElmtSize * 4U < length + 8U) return false;
     FDCAN_TxHeaderTypeDef header{};
     header.Identifier = id;
     header.IdType = FDCAN_STANDARD_ID;
     header.TxFrameType = FDCAN_DATA_FRAME;
-    header.DataLength = static_cast<uint32_t>(dlc - fdLengths.begin());
+    header.DataLength = static_cast<uint32_t>(dlc - kFdLengths.begin());
     header.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
     header.BitRateSwitch = motor_can::usesFdBrs(&bus) ? FDCAN_BRS_ON : FDCAN_BRS_OFF;
     header.FDFormat = FDCAN_FD_CAN;
