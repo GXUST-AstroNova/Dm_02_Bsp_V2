@@ -69,39 +69,39 @@ bool decodeInteraction(std::span<const std::uint8_t> data, InteractionData& out)
     if (data.size() < kInteractionHeaderLength || data.size() > kMaxInteractionDataLength) {
         return false;
     }
-    InteractionData value{};
-    value.subcommand = u16(data, 0U);
-    value.sender_id = u16(data, 2U);
-    value.receiver_id = u16(data, 4U);
+    InteractionData Value{};
+    Value.subcommand = u16(data, 0U);
+    Value.sender_id = u16(data, 2U);
+    Value.receiver_id = u16(data, 4U);
     const auto payload = data.subspan(kInteractionHeaderLength);
-    value.payload_length = static_cast<std::uint8_t>(payload.size());
-    std::copy(payload.begin(), payload.end(), value.raw_payload.begin());
+    Value.payload_length = static_cast<std::uint8_t>(payload.size());
+    std::copy(payload.begin(), payload.end(), Value.raw_payload.begin());
     const auto length_ok = [&payload](std::size_t expected) {
         return payload.size() == expected || payload.size() == kMaxInteractionPayload;
     };
 
-    switch (value.subcommand) {
+    switch (Value.subcommand) {
     case 0x0100:
         if (!length_ok(2U)) return false;
-        value.kind = InteractionKind::LayerDelete;
-        value.delete_type = payload[0];
-        value.layer = payload[1];
+        Value.kind = InteractionKind::LayerDelete;
+        Value.delete_type = payload[0];
+        Value.layer = payload[1];
         break;
     case 0x0101:
     case 0x0102:
     case 0x0103:
     case 0x0104: {
         const std::size_t expected =
-            value.subcommand == 0x0101 ? 15U :
-            value.subcommand == 0x0102 ? 30U :
-            value.subcommand == 0x0103 ? 75U : 105U;
+            Value.subcommand == 0x0101 ? 15U :
+            Value.subcommand == 0x0102 ? 30U :
+            Value.subcommand == 0x0103 ? 75U : 105U;
         if (!length_ok(expected)) return false;
-        value.kind = InteractionKind::DrawFigures;
-        value.figure_count = value.subcommand == 0x0101 ? 1U :
-                             value.subcommand == 0x0102 ? 2U :
-                             value.subcommand == 0x0103 ? 5U : 7U;
-        for (std::uint8_t i = 0U; i < value.figure_count; ++i) {
-            if (!decodeGraphic(payload, static_cast<std::size_t>(i) * 15U, value.figures[i])) {
+        Value.kind = InteractionKind::DrawFigures;
+        Value.figure_count = Value.subcommand == 0x0101 ? 1U :
+                             Value.subcommand == 0x0102 ? 2U :
+                             Value.subcommand == 0x0103 ? 5U : 7U;
+        for (std::uint8_t i = 0U; i < Value.figure_count; ++i) {
+            if (!decodeGraphic(payload, static_cast<std::size_t>(i) * 15U, Value.figures[i])) {
                 return false;
             }
         }
@@ -109,33 +109,33 @@ bool decodeInteraction(std::span<const std::uint8_t> data, InteractionData& out)
     }
     case 0x0110:
         if (!length_ok(45U)) return false;
-        value.kind = InteractionKind::CustomCharacter;
-        if (!decodeGraphic(payload, 0U, value.character_graphic)) return false;
-        std::copy_n(payload.begin() + 15, value.character_data.size(),
-                    value.character_data.begin());
+        Value.kind = InteractionKind::CustomCharacter;
+        if (!decodeGraphic(payload, 0U, Value.character_graphic)) return false;
+        std::copy_n(payload.begin() + 15, Value.character_data.size(),
+                    Value.character_data.begin());
         break;
     case 0x0120:
         if (!length_ok(4U)) return false;
-        value.kind = InteractionKind::SentryCommand;
-        value.sentry_command = u32(payload, 0U);
+        Value.kind = InteractionKind::SentryCommand;
+        Value.sentry_command = u32(payload, 0U);
         break;
     case 0x0121:
         if (!length_ok(13U)) return false;
-        value.kind = InteractionKind::RadarCommand;
-        value.radar_command = payload[0];
-        value.password_command = payload[1];
-        std::copy_n(payload.begin() + 2, value.password.size(), value.password.begin());
-        value.armor_fortify_command = payload[8];
-        value.fortify_center_x = u16(payload, 9U);
-        value.fortify_center_y = u16(payload, 11U);
+        Value.kind = InteractionKind::RadarCommand;
+        Value.radar_command = payload[0];
+        Value.password_command = payload[1];
+        std::copy_n(payload.begin() + 2, Value.password.size(), Value.password.begin());
+        Value.armor_fortify_command = payload[8];
+        Value.fortify_center_x = u16(payload, 9U);
+        Value.fortify_center_y = u16(payload, 11U);
         break;
     default:
-        if (value.subcommand >= 0x0200U && value.subcommand <= 0x02FFU) {
-            value.kind = InteractionKind::RobotToRobot;
+        if (Value.subcommand >= 0x0200U && Value.subcommand <= 0x02FFU) {
+            Value.kind = InteractionKind::RobotToRobot;
         }
         break;
     }
-    out = value;
+    out = Value;
     return true;
 }
 
@@ -166,26 +166,26 @@ bool decodeRemote(std::span<const std::uint8_t> frame, RemoteControlState& out) 
         (static_cast<std::uint64_t>(frame[16]) << 48U);
     const std::uint16_t keyboard = u16(frame, 17U);
 
-    RemoteControlState value{};
-    value.right_horizontal_raw = static_cast<std::uint16_t>(group1 & 0x7FFU);
-    value.right_vertical_raw = static_cast<std::uint16_t>((group1 >> 11U) & 0x7FFU);
-    value.left_vertical_raw = static_cast<std::uint16_t>((group1 >> 22U) & 0x7FFU);
-    value.left_horizontal_raw = static_cast<std::uint16_t>((group1 >> 33U) & 0x7FFU);
-    value.switch_pos = static_cast<std::uint8_t>((group1 >> 44U) & 0x03U);
-    value.pause = ((group1 >> 46U) & 0x01U) != 0U;
-    value.custom_left = ((group1 >> 47U) & 0x01U) != 0U;
-    value.custom_right = ((group1 >> 48U) & 0x01U) != 0U;
-    value.wheel_raw = static_cast<std::uint16_t>((group1 >> 49U) & 0x7FFU);
-    value.trigger = ((group1 >> 60U) & 0x01U) != 0U;
+    RemoteControlState Value{};
+    Value.right_horizontal_raw = static_cast<std::uint16_t>(group1 & 0x7FFU);
+    Value.right_vertical_raw = static_cast<std::uint16_t>((group1 >> 11U) & 0x7FFU);
+    Value.left_vertical_raw = static_cast<std::uint16_t>((group1 >> 22U) & 0x7FFU);
+    Value.left_horizontal_raw = static_cast<std::uint16_t>((group1 >> 33U) & 0x7FFU);
+    Value.switch_pos = static_cast<std::uint8_t>((group1 >> 44U) & 0x03U);
+    Value.pause = ((group1 >> 46U) & 0x01U) != 0U;
+    Value.custom_left = ((group1 >> 47U) & 0x01U) != 0U;
+    Value.custom_right = ((group1 >> 48U) & 0x01U) != 0U;
+    Value.wheel_raw = static_cast<std::uint16_t>((group1 >> 49U) & 0x7FFU);
+    Value.trigger = ((group1 >> 60U) & 0x01U) != 0U;
 
-    value.keyboard_mouse.mouse_x = static_cast<std::int32_t>(static_cast<std::int16_t>(group2 & 0xFFFFU));
-    value.keyboard_mouse.mouse_y = static_cast<std::int32_t>(static_cast<std::int16_t>((group2 >> 16U) & 0xFFFFU));
-    value.keyboard_mouse.mouse_z = static_cast<std::int32_t>(static_cast<std::int16_t>((group2 >> 32U) & 0xFFFFU));
-    value.keyboard_mouse.left_button_down = ((group2 >> 48U) & 0x03U) != 0U;
-    value.keyboard_mouse.right_button_down = ((group2 >> 50U) & 0x03U) != 0U;
-    value.keyboard_mouse.middle_button_down = ((group2 >> 52U) & 0x03U) != 0U;
-    value.keyboard_mouse.keyboard_value = keyboard;
-    out = value;
+    Value.keyboard_mouse.mouse_x = static_cast<std::int32_t>(static_cast<std::int16_t>(group2 & 0xFFFFU));
+    Value.keyboard_mouse.mouse_y = static_cast<std::int32_t>(static_cast<std::int16_t>((group2 >> 16U) & 0xFFFFU));
+    Value.keyboard_mouse.mouse_z = static_cast<std::int32_t>(static_cast<std::int16_t>((group2 >> 32U) & 0xFFFFU));
+    Value.keyboard_mouse.left_button_down = ((group2 >> 48U) & 0x03U) != 0U;
+    Value.keyboard_mouse.right_button_down = ((group2 >> 50U) & 0x03U) != 0U;
+    Value.keyboard_mouse.middle_button_down = ((group2 >> 52U) & 0x03U) != 0U;
+    Value.keyboard_mouse.keyboard_value = keyboard;
+    out = Value;
     return true;
 }
 
@@ -395,8 +395,8 @@ void FrameParser::consumeByte(std::uint8_t byte, void* context,
                               RemoteCallback remote_callback) noexcept {
     if (used_ == buffer_.size()) {
         discard(1U);
-        ++stats_.length_errors;
-        ++stats_.resync_bytes;
+        ++Stats_.length_errors;
+        ++Stats_.resync_bytes;
     }
     buffer_[used_++] = byte;
 
@@ -407,21 +407,21 @@ void FrameParser::consumeByte(std::uint8_t byte, void* context,
             if (used_ < 2U) return;
             if (buffer_[1] != kRemoteSof1) {
                 discard(1U);
-                ++stats_.resync_bytes;
+                ++Stats_.resync_bytes;
                 continue;
             }
             if (used_ < kRemoteFrameLength) return;
-            RemoteControlState remote{};
+            RemoteControlState Remote{};
             if (decodeRemote(std::span<const std::uint8_t>(buffer_).first(kRemoteFrameLength),
-                             remote)) {
-                ++stats_.remote_frames;
-                if (remote_callback != nullptr) remote_callback(context, remote);
+                             Remote)) {
+                ++Stats_.remote_frames;
+                if (remote_callback != nullptr) remote_callback(context, Remote);
                 discard(kRemoteFrameLength);
                 continue;
             }
-            ++stats_.remote_crc_errors;
+            ++Stats_.remote_crc_errors;
             discard(1U);
-            ++stats_.resync_bytes;
+            ++Stats_.resync_bytes;
             continue;
         }
 
@@ -432,27 +432,27 @@ void FrameParser::consumeByte(std::uint8_t byte, void* context,
             ++sof;
         }
         if (sof == used_) {
-            stats_.resync_bytes += static_cast<std::uint32_t>(used_);
+            Stats_.resync_bytes += static_cast<std::uint32_t>(used_);
             used_ = 0U;
             return;
         }
         if (sof != 0U) {
             discard(sof);
-            stats_.resync_bytes += static_cast<std::uint32_t>(sof);
+            Stats_.resync_bytes += static_cast<std::uint32_t>(sof);
             continue;
         }
         if (used_ < 5U) return;
         if (crc8(std::span<const std::uint8_t>(buffer_).first(4U)) != buffer_[4]) {
-            ++stats_.header_crc_errors;
+            ++Stats_.header_crc_errors;
             discard(1U);
-            ++stats_.resync_bytes;
+            ++Stats_.resync_bytes;
             continue;
         }
         const auto data_length = static_cast<std::size_t>(u16(buffer_, 1U));
         if (data_length > kMaxDataLength) {
-            ++stats_.length_errors;
+            ++Stats_.length_errors;
             discard(1U);
-            ++stats_.resync_bytes;
+            ++Stats_.resync_bytes;
             continue;
         }
         const std::size_t frame_length = 5U + 2U + data_length + 2U;
@@ -461,18 +461,18 @@ void FrameParser::consumeByte(std::uint8_t byte, void* context,
         const auto expected_crc = crc16(frame.first(frame_length - 2U));
         const auto received_crc = u16(frame, frame_length - 2U);
         if (expected_crc != received_crc) {
-            ++stats_.frame_crc_errors;
+            ++Stats_.frame_crc_errors;
             discard(1U);
-            ++stats_.resync_bytes;
+            ++Stats_.resync_bytes;
             continue;
         }
-        const FrameView view{
+        const FrameView View{
             buffer_[3],
             u16(frame, 5U),
             frame.subspan(7U, data_length),
         };
-        ++stats_.frames;
-        if (callback != nullptr) callback(context, view);
+        ++Stats_.frames;
+        if (callback != nullptr) callback(context, View);
         discard(frame_length);
     }
 }

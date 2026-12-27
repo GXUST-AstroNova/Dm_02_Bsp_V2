@@ -230,8 +230,8 @@ bool Sbus::recoverHard() noexcept {
 bool Sbus::isStale(uint32_t now_ms) const noexcept {
     // 首次上电从未收到帧时，以最近一次 arm 的时刻作为起点；
     // 否则接收机静默时永远不进入恢复。
-    const auto frame = snapshot();
-    const uint32_t last = frame.count ? frame.last_update_tick : boot_tick_;
+    const auto Frame = snapshot();
+    const uint32_t last = Frame.count ? Frame.last_update_tick : boot_tick_;
     return (now_ms - last) >= kStaleMs;
 }
 

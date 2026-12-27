@@ -64,56 +64,56 @@ void W25Qxx::fillDefaultCmd(OSPI_RegularCmdTypeDef &cmd) noexcept {
 }
 
 W25Qxx::Status W25Qxx::writeEnable() {
-    OSPI_RegularCmdTypeDef cmd;
-    OSPI_AutoPollingTypeDef poll;
+    OSPI_RegularCmdTypeDef Cmd;
+    OSPI_AutoPollingTypeDef Poll;
 
     // 1) 发写使能指令（无地址、无数据）
-    fillDefaultCmd(cmd);
-    cmd.Instruction = kCmdWriteEnable;
-    if (HAL_OSPI_Command(hospi_, &cmd, kDefaultTimeoutMs) != HAL_OK) {
+    fillDefaultCmd(Cmd);
+    Cmd.Instruction = kCmdWriteEnable;
+    if (HAL_OSPI_Command(hospi_, &Cmd, kDefaultTimeoutMs) != HAL_OK) {
         return Status::ErrorWriteEnable;
     }
 
     // 2) 发读状态寄存器 1 指令，进入自动轮询
-    fillDefaultCmd(cmd);
-    cmd.Instruction = kCmdReadStatusReg1;
-    cmd.DataMode    = HAL_OSPI_DATA_1_LINE;
-    cmd.NbData      = 1U;
-    if (HAL_OSPI_Command(hospi_, &cmd, kDefaultTimeoutMs) != HAL_OK) {
+    fillDefaultCmd(Cmd);
+    Cmd.Instruction = kCmdReadStatusReg1;
+    Cmd.DataMode    = HAL_OSPI_DATA_1_LINE;
+    Cmd.NbData      = 1U;
+    if (HAL_OSPI_Command(hospi_, &Cmd, kDefaultTimeoutMs) != HAL_OK) {
         return Status::ErrorWriteEnable;
     }
 
     // 3) 轮询 SR1.WEL：屏蔽 WEL 位后与 0x02 比较，匹配即自动停止
-    poll.Match         = kStatusReg1Wel;
-    poll.Mask          = kStatusReg1Wel;
-    poll.MatchMode     = HAL_OSPI_MATCH_MODE_AND;
-    poll.AutomaticStop = HAL_OSPI_AUTOMATIC_STOP_ENABLE;
-    poll.Interval      = kAutoPollingInterval;
-    if (HAL_OSPI_AutoPolling(hospi_, &poll, kDefaultTimeoutMs) != HAL_OK) {
+    Poll.Match         = kStatusReg1Wel;
+    Poll.Mask          = kStatusReg1Wel;
+    Poll.MatchMode     = HAL_OSPI_MATCH_MODE_AND;
+    Poll.AutomaticStop = HAL_OSPI_AUTOMATIC_STOP_ENABLE;
+    Poll.Interval      = kAutoPollingInterval;
+    if (HAL_OSPI_AutoPolling(hospi_, &Poll, kDefaultTimeoutMs) != HAL_OK) {
         return Status::ErrorAutoPolling;
     }
     return Status::Ok;
 }
 
 W25Qxx::Status W25Qxx::waitMemReady(uint32_t timeout_ms) {
-    OSPI_RegularCmdTypeDef cmd;
-    OSPI_AutoPollingTypeDef poll;
+    OSPI_RegularCmdTypeDef Cmd;
+    OSPI_AutoPollingTypeDef Poll;
 
-    fillDefaultCmd(cmd);
-    cmd.Instruction = kCmdReadStatusReg1;
-    cmd.DataMode    = HAL_OSPI_DATA_1_LINE;
-    cmd.NbData      = 1U;
-    if (HAL_OSPI_Command(hospi_, &cmd, kDefaultTimeoutMs) != HAL_OK) {
+    fillDefaultCmd(Cmd);
+    Cmd.Instruction = kCmdReadStatusReg1;
+    Cmd.DataMode    = HAL_OSPI_DATA_1_LINE;
+    Cmd.NbData      = 1U;
+    if (HAL_OSPI_Command(hospi_, &Cmd, kDefaultTimeoutMs) != HAL_OK) {
         return Status::ErrorAutoPolling;
     }
 
     // 屏蔽 BUSY 位后与 0 比较；整片擦时超时放宽到 100 s
-    poll.Match         = 0U;
-    poll.Mask          = kStatusReg1Busy;
-    poll.MatchMode     = HAL_OSPI_MATCH_MODE_AND;
-    poll.AutomaticStop = HAL_OSPI_AUTOMATIC_STOP_ENABLE;
-    poll.Interval      = kAutoPollingInterval;
-    if (HAL_OSPI_AutoPolling(hospi_, &poll, timeout_ms) != HAL_OK) {
+    Poll.Match         = 0U;
+    Poll.Mask          = kStatusReg1Busy;
+    Poll.MatchMode     = HAL_OSPI_MATCH_MODE_AND;
+    Poll.AutomaticStop = HAL_OSPI_AUTOMATIC_STOP_ENABLE;
+    Poll.Interval      = kAutoPollingInterval;
+    if (HAL_OSPI_AutoPolling(hospi_, &Poll, timeout_ms) != HAL_OK) {
         return Status::ErrorAutoPolling;
     }
     return Status::Ok;
@@ -126,17 +126,17 @@ uint32_t W25Qxx::readJedecId() {
         return 0U;
     }
 
-    OSPI_RegularCmdTypeDef cmd;
+    OSPI_RegularCmdTypeDef Cmd;
     uint8_t buf[3] = {0U, 0U, 0U};
 
-    fillDefaultCmd(cmd);
-    cmd.Instruction = kCmdJedecId;
-    cmd.DataMode    = HAL_OSPI_DATA_1_LINE;
-    cmd.NbData      = 3U;
+    fillDefaultCmd(Cmd);
+    Cmd.Instruction = kCmdJedecId;
+    Cmd.DataMode    = HAL_OSPI_DATA_1_LINE;
+    Cmd.NbData      = 3U;
 
     // RM25 原版这里不检查 HAL_OSPI_Command() 的返回值：
     // 通信失败时会把栈垃圾当 ID 返回。这里两个返回值都检查。
-    if (HAL_OSPI_Command(hospi_, &cmd, kDefaultTimeoutMs) != HAL_OK) {
+    if (HAL_OSPI_Command(hospi_, &Cmd, kDefaultTimeoutMs) != HAL_OK) {
         return 0U;
     }
     if (HAL_OSPI_Receive(hospi_, buf, kDefaultTimeoutMs) != HAL_OK) {
@@ -178,16 +178,16 @@ W25Qxx::Status W25Qxx::read(uint8_t *buf, uint32_t addr, uint32_t len) {
         return Status::ErrorTransmit;
     }
 
-    OSPI_RegularCmdTypeDef cmd;
-    fillDefaultCmd(cmd);
-    cmd.Instruction  = kCmdFastReadQuadIo;
-    cmd.Address      = addr;
-    cmd.AddressMode  = HAL_OSPI_ADDRESS_4_LINES;   // 1-4-4
-    cmd.DataMode     = HAL_OSPI_DATA_4_LINES;
-    cmd.DummyCycles  = kFastReadDummyCycles;
-    cmd.NbData       = len;
+    OSPI_RegularCmdTypeDef Cmd;
+    fillDefaultCmd(Cmd);
+    Cmd.Instruction  = kCmdFastReadQuadIo;
+    Cmd.Address      = addr;
+    Cmd.AddressMode  = HAL_OSPI_ADDRESS_4_LINES;   // 1-4-4
+    Cmd.DataMode     = HAL_OSPI_DATA_4_LINES;
+    Cmd.DummyCycles  = kFastReadDummyCycles;
+    Cmd.NbData       = len;
 
-    if (HAL_OSPI_Command(hospi_, &cmd, kDefaultTimeoutMs) != HAL_OK) {
+    if (HAL_OSPI_Command(hospi_, &Cmd, kDefaultTimeoutMs) != HAL_OK) {
         return Status::ErrorTransmit;
     }
     if (HAL_OSPI_Receive(hospi_, buf, kDefaultTimeoutMs) != HAL_OK) {
@@ -225,15 +225,15 @@ W25Qxx::Status W25Qxx::writePage(const uint8_t *buf, uint32_t addr, uint16_t len
         return we;
     }
 
-    OSPI_RegularCmdTypeDef cmd;
-    fillDefaultCmd(cmd);
-    cmd.Instruction = kCmdPageProgramQuad;
-    cmd.Address     = addr;
-    cmd.AddressMode = HAL_OSPI_ADDRESS_1_LINE;   // 1-1-4
-    cmd.DataMode    = HAL_OSPI_DATA_4_LINES;
-    cmd.NbData      = len;
+    OSPI_RegularCmdTypeDef Cmd;
+    fillDefaultCmd(Cmd);
+    Cmd.Instruction = kCmdPageProgramQuad;
+    Cmd.Address     = addr;
+    Cmd.AddressMode = HAL_OSPI_ADDRESS_1_LINE;   // 1-1-4
+    Cmd.DataMode    = HAL_OSPI_DATA_4_LINES;
+    Cmd.NbData      = len;
 
-    if (HAL_OSPI_Command(hospi_, &cmd, kDefaultTimeoutMs) != HAL_OK) {
+    if (HAL_OSPI_Command(hospi_, &Cmd, kDefaultTimeoutMs) != HAL_OK) {
         return Status::ErrorTransmit;
     }
     // HAL_OSPI_Transmit 的形参不是 const，这里做一次显式转换（HAL 的既有约束）
@@ -284,15 +284,15 @@ W25Qxx::Status W25Qxx::eraseWithCmd(uint8_t instruction, uint32_t addr) {
         return we;
     }
 
-    OSPI_RegularCmdTypeDef cmd;
-    fillDefaultCmd(cmd);
-    cmd.Instruction = instruction;
-    cmd.Address     = addr;
-    cmd.AddressMode = HAL_OSPI_ADDRESS_1_LINE;
+    OSPI_RegularCmdTypeDef Cmd;
+    fillDefaultCmd(Cmd);
+    Cmd.Instruction = instruction;
+    Cmd.Address     = addr;
+    Cmd.AddressMode = HAL_OSPI_ADDRESS_1_LINE;
 
     // 与 RM25 的差异：原版把命令发送失败也报成 ErrorAutoPolling，
     // 这里用本来就定义好但从未被使用的 ErrorErase。
-    if (HAL_OSPI_Command(hospi_, &cmd, kDefaultTimeoutMs) != HAL_OK) {
+    if (HAL_OSPI_Command(hospi_, &Cmd, kDefaultTimeoutMs) != HAL_OK) {
         return Status::ErrorErase;
     }
     return waitMemReady(kDefaultTimeoutMs);
@@ -338,11 +338,11 @@ W25Qxx::Status W25Qxx::eraseChip() {
         return we;
     }
 
-    OSPI_RegularCmdTypeDef cmd;
-    fillDefaultCmd(cmd);
-    cmd.Instruction = kCmdChipErase;
+    OSPI_RegularCmdTypeDef Cmd;
+    fillDefaultCmd(Cmd);
+    Cmd.Instruction = kCmdChipErase;
 
-    if (HAL_OSPI_Command(hospi_, &cmd, kDefaultTimeoutMs) != HAL_OK) {
+    if (HAL_OSPI_Command(hospi_, &Cmd, kDefaultTimeoutMs) != HAL_OK) {
         return Status::ErrorErase;
     }
     // 整片擦典型 20 s、最大 100 s

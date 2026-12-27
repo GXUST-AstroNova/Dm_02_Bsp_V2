@@ -27,14 +27,14 @@ UARTx IRQ -> HAL_UART_IRQHandler
    `uart_bsp::Register(...)`，实现以下回调（均可为空）：
 
    ```cpp
-   uart_bsp::Port port{
+   uart_bsp::Port NewPort{
        &huartx, this,
        rx_event_trampoline,   // HAL_UARTEx_RxEventCallback 分发
        error_trampoline,      // 只做分类计数/pending
        stale_trampoline,      // 收到过帧但超时无新帧（建议 500 ms）
        recover_trampoline,    // recoverSoft()/recoverHard()
    };
-   uart_bsp::Register(port);
+   uart_bsp::Register(NewPort);
    ```
 
 4. 驱动析构时 `uart_bsp::Unregister(this)`。

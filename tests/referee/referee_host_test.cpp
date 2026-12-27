@@ -562,15 +562,15 @@ void testServiceStandard() {
     rx_std.insert(rx_std.end(), drawing_frame.begin(), drawing_frame.end());
     simulateRx(rx_std, &huart8);
     probe = svc.probe();
-    check(probe.data.has_robot_status && probe.data.robot_status.robot_id == 1U &&
-              probe.data.robot_status.current_hp == 500U &&
-              probe.data.robot_status.bullet_speed_limit == 20.0f &&
-              probe.data.robot_status.power_management_outputs == 0x07U,
+    check(probe.Data.has_robot_status && probe.Data.robot_status.robot_id == 1U &&
+              probe.Data.robot_status.current_hp == 500U &&
+              probe.Data.robot_status.bullet_speed_limit == 20.0f &&
+              probe.Data.robot_status.power_management_outputs == 0x07U,
           "Standard RX RobotStatus fields");
-    check(probe.data.has_interaction &&
-              probe.data.interaction.kind == referee::InteractionKind::LayerDelete &&
-              probe.data.interaction.layer == 4U && probe.decoder.accepted == 2U &&
-              probe.parser.frames == 2U && probe.last_rx_ms == 1000U,
+    check(probe.Data.has_interaction &&
+              probe.Data.interaction.kind == referee::InteractionKind::LayerDelete &&
+              probe.Data.interaction.layer == 4U && probe.Decoder.accepted == 2U &&
+              probe.Parser.frames == 2U && probe.last_rx_ms == 1000U,
           "Standard RX short 0x0301 drawing frame");
     check(svc.online(100U), "Standard online within timeout");
     g_tick = 1200U;
@@ -592,9 +592,9 @@ void testServiceStandard() {
     }
     // Rate limit (0x0301 max 30Hz => 34ms).
     check(!svc.deleteAllLayers(target), "deleteAllLayers rate limited");
-    check(svc.probe().tx.rate_limited == 1U, "rate_limited counted");
+    check(svc.probe().Tx.rate_limited == 1U, "rate_limited counted");
     completeTx(&huart8);
-    check(svc.probe().tx.sent == 1U, "tx.sent after completion");
+    check(svc.probe().Tx.sent == 1U, "tx.sent after completion");
     g_tick += 34U;
     check(svc.deleteAllLayers(target), "deleteAllLayers after rate interval");
     completeTx(&huart8);
@@ -655,7 +655,7 @@ void testServiceStandard() {
     g_tick += 34U;
     const std::array<referee::Graphic, 1> bad_figures{referee::Graphic{.layer = 10U}};
     check(!svc.drawFigures(target, bad_figures), "drawFigures with invalid graphic rejected");
-    check(svc.probe().tx.invalid >= 2U, "invalid TX counted");
+    check(svc.probe().Tx.invalid >= 2U, "invalid TX counted");
 
     // TX: draw character (data = 6 + 45 = 51 bytes, full frame 60 bytes like PDF).
     g_tick += 34U;
@@ -804,7 +804,7 @@ void testServiceStandard() {
     // Link rejection and queue full behaviour.
     const std::array<std::uint8_t, 2> video_payload{1, 2};
     check(!svc.sendVideoCustomData(video_payload), "Standard service rejects 0x0310");
-    check(svc.probe().tx.link_rejected == 1U, "link_rejected counted");
+    check(svc.probe().Tx.link_rejected == 1U, "link_rejected counted");
     g_tick += 2000U;
     g_tx_frames.clear();
     check(svc.sendMapRobotData(map), "queue slot 1 (map)");
@@ -814,14 +814,14 @@ void testServiceStandard() {
     g_tick += 2000U;
     check(!svc.sendMapRobotData(map), "queue full drops newest");
     const auto full_probe = svc.probe();
-    check(full_probe.tx.queue_full == 1U && g_tx_frames.size() == 1U,
+    check(full_probe.Tx.queue_full == 1U && g_tx_frames.size() == 1U,
           "queue_full counted while only first frame in flight");
     for (int i = 0; i < 4; ++i) completeTx(&huart8);
-    check(svc.probe().tx.sent == 16U, "queued frames all completed (sent == 16)");
+    check(svc.probe().Tx.sent == 16U, "queued frames all completed (sent == 16)");
 
     // RX-line error while TX DMA is in flight must not abort TX or drop its queue.
-    const auto sent_before_rx_error = svc.probe().tx.sent;
-    const auto tx_errors_before = svc.probe().tx.errors;
+    const auto sent_before_rx_error = svc.probe().Tx.sent;
+    const auto tx_errors_before = svc.probe().Tx.errors;
     g_tick += 1000U;
     g_tx_frames.clear();
     check(svc.sendMapRobotData(map), "send map before RX error");
@@ -831,13 +831,13 @@ void testServiceStandard() {
     check(svc.probe().uart_errors >= 1U, "RX uart error counted");
     svc.poll();
     check(g_abort_tx_count == 0U, "RX error does not abort in-flight TX");
-    check(svc.probe().tx.errors == tx_errors_before,
+    check(svc.probe().Tx.errors == tx_errors_before,
           "RX error does not count TX error or drop queued frames");
     check(g_abort_rx_count >= 1, "RX error poll aborts and re-arms receiver");
     check(huart8.gState == HAL_UART_STATE_BUSY_TX, "TX remains busy after RX error poll");
     completeTx(&huart8);
     completeTx(&huart8);
-    check(svc.probe().tx.sent == sent_before_rx_error + 2U && g_tx_frames.size() == 2U,
+    check(svc.probe().Tx.sent == sent_before_rx_error + 2U && g_tx_frames.size() == 2U,
           "both queued TX frames complete after RX-line error");
 
     // TX-path error: HAL ends TX (gState READY) before invoking ErrorCallback.
@@ -848,12 +848,12 @@ void testServiceStandard() {
     g_port.on_error(g_port.ctx, &huart8);
     svc.poll();
     check(g_abort_tx_count == 1U, "TX error poll aborts in-flight TX");
-    check(svc.probe().tx.errors == tx_errors_before + 1U, "TX error counted and queue reset");
+    check(svc.probe().Tx.errors == tx_errors_before + 1U, "TX error counted and queue reset");
     g_tick += 1000U;
     g_tx_frames.clear();
     check(svc.sendMapRobotData(map), "send after TX error recovery");
     completeTx(&huart8);
-    check(svc.probe().tx.sent == sent_before_rx_error + 3U && g_tx_frames.size() == 1U,
+    check(svc.probe().Tx.sent == sent_before_rx_error + 3U && g_tx_frames.size() == 1U,
           "TX works after TX error recovery");
 
     // Failed RX re-arm after an error is retried by poll until it succeeds.
@@ -873,7 +873,7 @@ void testServiceStandard() {
     std::array<std::uint8_t, 1> result_payload{2U};
     const auto result_frame = makeRefFrame(0x0002U, 4U, result_payload);
     simulateRx(result_frame, &huart8);
-    check(svc.probe().data.has_game_result && svc.probe().data.game_result.winner == 2U,
+    check(svc.probe().Data.has_game_result && svc.probe().Data.game_result.winner == 2U,
           "RX resumes after poll re-arm retry");
 }
 
@@ -896,12 +896,12 @@ void testServiceVideo() {
     simulateRx(stream, &huart9);
 
     auto probe = svc.probe();
-    check(probe.data.has_remote_control && probe.parser.remote_frames == 1U &&
-              probe.parser.frames == 1U && probe.parser.resync_bytes == 2U,
+    check(probe.Data.has_remote_control && probe.Parser.remote_frames == 1U &&
+              probe.Parser.frames == 1U && probe.Parser.resync_bytes == 2U,
           "Video service RX counts");
-    checkRemote(probe.data.remote_control, fields, "service remote");
-    check(probe.data.has_video_command && probe.data.video_command.data == video_payload &&
-              probe.decoder.accepted == 1U && probe.last_rx_ms == 3000U &&
+    checkRemote(probe.Data.remote_control, fields, "service remote");
+    check(probe.Data.has_video_command && probe.Data.video_command.data == video_payload &&
+              probe.Decoder.accepted == 1U && probe.last_rx_ms == 3000U &&
               probe.remote_last_rx_ms == 3000U,
           "Video service 0x0311 + remote timestamps");
     check(svc.online(100U) && svc.remoteOnline(100U), "Video online both within timeout");
@@ -913,9 +913,9 @@ void testServiceVideo() {
     simulateRx(std::span<const std::uint8_t>(vtm2).first(9U), &huart9);
     simulateRx(std::span<const std::uint8_t>(mid, vtm2.end()), &huart9);
     probe = svc.probe();
-    check(probe.parser.remote_frames == 2U && probe.remote_last_rx_ms == 3130U &&
-              probe.data.remote_control.keyboard_mouse.keyboard_value == 1U &&
-              probe.data.remote_control.right_horizontal_raw == 1024U,
+    check(probe.Parser.remote_frames == 2U && probe.remote_last_rx_ms == 3130U &&
+              probe.Data.remote_control.keyboard_mouse.keyboard_value == 1U &&
+              probe.Data.remote_control.right_horizontal_raw == 1024U,
           "Video service split remote frame across RX events");
 
     // TX: 0x0310 custom data, 300 bytes zero-padded; rate limited at 20ms.
@@ -942,8 +942,8 @@ void testServiceVideo() {
     check(!svc.deleteLayer(referee::InteractionTarget{1U, 0x0101U}, 1U),
           "Video service rejects 0x0301");
     const auto rejected = svc.probe();
-    check(rejected.tx.link_rejected == 1U, "Video link_rejected counted");
-    check(svc.probe().tx.sent == 2U, "Video tx.sent");
+    check(rejected.Tx.link_rejected == 1U, "Video link_rejected counted");
+    check(svc.probe().Tx.sent == 2U, "Video tx.sent");
 }
 
 }  // namespace

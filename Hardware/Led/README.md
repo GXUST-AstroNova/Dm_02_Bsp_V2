@@ -33,16 +33,16 @@ bit 周期 1333 ns，均在 WS2812B 规格内。
 ```cpp
 #include "ws2812.h"
 
-static Ws2812 led(&hspi6, Ws2812::Config{});   // GRB、亮度 255、6 MHz
+static Ws2812 Led(&hspi6, Ws2812::Config{});   // GRB、亮度 255、6 MHz
 
 void Board_Status_Init(void) {
-    (void)led.init();                           // 异步发送一帧全黑
+    (void)Led.init();                           // 异步发送一帧全黑
 }
 
 void App_Loop(void) {
-    led.setColor({255, 0, 0});                 // 只改目标颜色
-    if (!led.busy()) {
-        (void)led.show(HAL_GetTick());          // 非阻塞刷新；太近/忙时返回 false
+    Led.setColor({255, 0, 0});                 // 只改目标颜色
+    if (!Led.busy()) {
+        (void)Led.show(HAL_GetTick());          // 非阻塞刷新；太近/忙时返回 false
     }
 }
 ```

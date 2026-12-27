@@ -5,10 +5,10 @@
 FusionService::FusionService(float sample_rate_hz, FusionRemapAlignment mounting) noexcept
     : mounting_(mounting), configured_(std::isfinite(sample_rate_hz) && sample_rate_hz > 0.0f) {
     if (configured_) {
-        FusionAhrsInitialise(&ahrs_);
-        auto settings = fusionAhrsDefaultSettings;
-        settings.sampleRate = sample_rate_hz;
-        FusionAhrsSetSettings(&ahrs_, &settings);
+        FusionAhrsInitialise(&Ahrs_);
+        auto Settings = fusionAhrsDefaultSettings;
+        Settings.sampleRate = sample_rate_hz;
+        FusionAhrsSetSettings(&Ahrs_, &Settings);
     }
 }
 
@@ -24,11 +24,11 @@ bool FusionService::update(const ImuFeedback& sample) noexcept {
             return false;
     }
 
-    FusionVector accel{}, gyro{};
+    FusionVector Accel{}, Gyro{};
     for (unsigned i = 0; i < 3; ++i) {
-        accel.array[i] = sample.accel_m_s2[i] / 9.80665f;
-        gyro.array[i] = FusionRadiansToDegrees(sample.gyro_rad_s[i]);
-        if (!std::isfinite(accel.array[i]) || !std::isfinite(gyro.array[i])) return false;
+        Accel.array[i] = sample.accel_m_s2[i] / 9.80665f;
+        Gyro.array[i] = FusionRadiansToDegrees(sample.gyro_rad_s[i]);
+        if (!std::isfinite(Accel.array[i]) || !std::isfinite(Gyro.array[i])) return false;
     }
 
     last_sequence_ = sample.sequence;
@@ -38,10 +38,10 @@ bool FusionService::update(const ImuFeedback& sample) noexcept {
         return false;
     }
 
-    FusionAhrsSetSamplePeriod(&ahrs_, static_cast<float>(elapsed_ms) * 0.001f);
-    FusionAhrsUpdateNoMagnetometer(&ahrs_, FusionRemap(gyro, mounting_), FusionRemap(accel, mounting_));
-    const auto angles = FusionQuaternionToEuler(FusionAhrsGetQuaternion(&ahrs_)).angle;
-    attitude_ = {FusionDegreesToRadians(angles.roll), FusionDegreesToRadians(angles.pitch),
-                 FusionDegreesToRadians(angles.yaw), true};
+    FusionAhrsSetSamplePeriod(&Ahrs_, static_cast<float>(elapsed_ms) * 0.001f);
+    FusionAhrsUpdateNoMagnetometer(&Ahrs_, FusionRemap(Gyro, mounting_), FusionRemap(Accel, mounting_));
+    const auto Angles = FusionQuaternionToEuler(FusionAhrsGetQuaternion(&Ahrs_)).angle;
+    Attitude_ = {FusionDegreesToRadians(Angles.roll), FusionDegreesToRadians(Angles.pitch),
+                 FusionDegreesToRadians(Angles.yaw), true};
     return true;
 }

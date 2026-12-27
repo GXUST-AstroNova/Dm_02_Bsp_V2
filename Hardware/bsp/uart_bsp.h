@@ -29,7 +29,7 @@ struct Port {
     std::uint8_t id = 0xFFU;
 };
 
-int8_t Register(Port port) noexcept;
+int8_t Register(Port NewPort) noexcept;
 void Unregister(void *ctx) noexcept;
 
 /** 预留调试口：错误回调只计数，不做 raw 收养/恢复。 */

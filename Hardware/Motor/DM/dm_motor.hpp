@@ -21,7 +21,7 @@ public:
     static constexpr float kVMax = 45.0f;
     ~DmMotor() override;
 
-    [[nodiscard]] bool init(DmCanId command_id, DmCanId feedback_id,
+    [[nodiscard]] bool init(DmCanId CommandId, DmCanId FeedbackId,
                             DmCanMode mode = DmCanMode::BusDefault) noexcept;
     // Convenience for models constructed with both IDs.
     [[nodiscard]] bool init(DmCanMode mode = DmCanMode::BusDefault) noexcept;
@@ -40,7 +40,7 @@ public:
 
 protected:
     DmMotor(FDCAN_HandleTypeDef* bus, float t_max) noexcept;
-    DmMotor(FDCAN_HandleTypeDef* bus, float t_max, DmCanId command_id, DmCanId feedback_id) noexcept;
+    DmMotor(FDCAN_HandleTypeDef* bus, float t_max, DmCanId CommandId, DmCanId FeedbackId) noexcept;
 
     template<float TorqueMax>
     static consteval float checkedTorqueMax() {
@@ -69,7 +69,7 @@ private:
     const uint16_t preset_feedback_id_ = kNoPreset;
     const float t_max_;
     float torque_limit_;
-    MitTarget target_{};
+    MitTarget Target_{};
     motor_can::Payload payload_{};
     float last_position_rad_{};
     bool enabled_{};

@@ -27,18 +27,18 @@ std::array<DmMotor::Registration, 48> DmMotor::motors_{};
 DmMotor::DmMotor(FDCAN_HandleTypeDef* bus, float t_max) noexcept
     : bus_(bus), t_max_(t_max), torque_limit_(t_max) {}
 
-DmMotor::DmMotor(FDCAN_HandleTypeDef* bus, float t_max, DmCanId command_id, DmCanId feedback_id) noexcept
-    : bus_(bus), preset_command_id_(command_id.value()), preset_feedback_id_(feedback_id.value()),
+DmMotor::DmMotor(FDCAN_HandleTypeDef* bus, float t_max, DmCanId CommandId, DmCanId FeedbackId) noexcept
+    : bus_(bus), preset_command_id_(CommandId.value()), preset_feedback_id_(FeedbackId.value()),
       t_max_(t_max), torque_limit_(t_max) {}
 
 bool DmMotor::init(DmCanMode mode) noexcept {
     return preset_command_id_ != kNoPreset && registerMotor(preset_command_id_, preset_feedback_id_, mode);
 }
 
-bool DmMotor::init(DmCanId command_id, DmCanId feedback_id, DmCanMode mode) noexcept {
+bool DmMotor::init(DmCanId CommandId, DmCanId FeedbackId, DmCanMode mode) noexcept {
     if (preset_command_id_ != kNoPreset &&
-        (preset_command_id_ != command_id.value() || preset_feedback_id_ != feedback_id.value())) return false;
-    return registerMotor(command_id.value(), feedback_id.value(), mode);
+        (preset_command_id_ != CommandId.value() || preset_feedback_id_ != FeedbackId.value())) return false;
+    return registerMotor(CommandId.value(), FeedbackId.value(), mode);
 }
 
 bool DmMotor::registerMotor(uint16_t command_id, uint16_t feedback_id, DmCanMode mode) noexcept {
@@ -47,7 +47,7 @@ bool DmMotor::registerMotor(uint16_t command_id, uint16_t feedback_id, DmCanMode
     const bool fd_brs = mode == DmCanMode::BusDefault ? motor_can::usesFdBrs(bus_)
                                                        : mode == DmCanMode::FdBrs;
     if (fd_brs && !motor_can::usesFdBrs(bus_)) return false;
-    IrqGuard guard;
+    IrqGuard Guard;
     if (registration_) {
         return registration_->command_id == command_id && registration_->feedback_id == feedback_id &&
                registration_->fd_brs == fd_brs;
@@ -71,12 +71,12 @@ bool DmMotor::registerMotor(uint16_t command_id, uint16_t feedback_id, DmCanMode
 }
 
 DmMotor::~DmMotor() {
-    IrqGuard guard;
+    IrqGuard Guard;
     if (registration_) *registration_ = {};
 }
 
 void DmMotor::setObserveOnly() noexcept {
-    IrqGuard guard;
+    IrqGuard Guard;
     observe_only_ = true;
     enabled_ = false;
 }
@@ -90,21 +90,21 @@ bool DmMotor::specialCommand(uint8_t opcode) noexcept {
 }
 
 bool DmMotor::enable() noexcept {
-    IrqGuard guard;
+    IrqGuard Guard;
     if (!specialCommand(0xfc)) return false;
     enabled_ = true;
     return true;
 }
 
 bool DmMotor::disable() noexcept {
-    IrqGuard guard;
+    IrqGuard Guard;
     enabled_ = false;
     if (registration_) cacheTarget({}, torque_limit_);
     return specialCommand(0xfd);
 }
 
 bool DmMotor::clearFault() noexcept {
-    IrqGuard guard;
+    IrqGuard Guard;
     return specialCommand(0xfb);
 }
 
@@ -116,15 +116,15 @@ bool DmMotor::setMit(const MitTarget& target) noexcept {
     if (!std::isfinite(target.position_rad) || !std::isfinite(target.velocity_rad_s) ||
         !std::isfinite(target.kp) || !std::isfinite(target.kd) ||
         !std::isfinite(target.torque_ff_nm)) return false;
-    IrqGuard guard;
+    IrqGuard Guard;
     if (!registration_ || observe_only_) return false;
     return cacheTarget(target, torque_limit_);
 }
 
 bool DmMotor::setTorqueLimit(float limit_nm) noexcept {
     if (!std::isfinite(limit_nm) || limit_nm < 0 || limit_nm > t_max_) return false;
-    IrqGuard guard;
-    return registration_ && !observe_only_ && cacheTarget(target_, limit_nm);
+    IrqGuard Guard;
+    return registration_ && !observe_only_ && cacheTarget(Target_, limit_nm);
 }
 
 bool DmMotor::cacheTarget(const MitTarget& target, float limit_nm) noexcept {
@@ -139,27 +139,27 @@ bool DmMotor::cacheTarget(const MitTarget& target, float limit_nm) noexcept {
     // Seven FF bytes followed by FB..FE are management commands, including encoder zero.
     if (bytes.back() >= 0xfb && bytes.back() <= 0xfe &&
         std::all_of(bytes.begin(), bytes.end() - 1, [](uint8_t b) { return b == 0xff; })) return false;
-    target_ = target;
+    Target_ = target;
     torque_limit_ = limit_nm;
     payload_ = bytes;
     return true;
 }
 
 SendResult DmMotor::sendAll() noexcept {
-    SendResult result{};
+    SendResult Result{};
     for (const auto& entry : motors_) {
-        IrqGuard guard;
+        IrqGuard Guard;
         auto* motor = entry.motor;
         if (!motor || motor->observe_only_ || !motor->enabled_) continue;
-        ++result.attempted_frames;
-        result.queued_frames += motor_can::enqueue(motor->bus_, entry.command_id, motor->payload_, entry.fd_brs);
+        ++Result.attempted_frames;
+        Result.queued_frames += motor_can::enqueue(motor->bus_, entry.command_id, motor->payload_, entry.fd_brs);
     }
-    return result;
+    return Result;
 }
 
 bool DmMotor::dispatch(FDCAN_HandleTypeDef* bus, uint16_t feedback_id,
                        const motor_can::Payload& bytes, bool fd_brs) noexcept {
-    IrqGuard guard;
+    IrqGuard Guard;
     for (const auto& entry : motors_) {
         auto* motor = entry.motor;
         if (motor && motor->bus_ == bus && entry.fd_brs == fd_brs && entry.feedback_id == feedback_id &&
@@ -173,20 +173,20 @@ bool DmMotor::dispatch(FDCAN_HandleTypeDef* bus, uint16_t feedback_id,
 
 void DmMotor::receive(const motor_can::Payload& data) noexcept {
     const float position = decode((data[1] << 8) | data[2], kPMax, 65535);
-    if (feedback_.valid) {
+    if (Feedback_.valid) {
         // Unwrap the native MIT position range before folding any mechanical turn.
         // Successive valid samples must be less than half a mechanical turn apart.
         const float delta = std::remainder(position - last_position_rad_, 2.0f * kPMax);
-        feedback_.multi_turn_rad += wrappedAngle(delta);
+        Feedback_.multi_turn_rad += wrappedAngle(delta);
     } else {
-        feedback_.multi_turn_rad = position;
+        Feedback_.multi_turn_rad = position;
     }
     last_position_rad_ = position;
-    feedback_.single_turn_rad = wrappedAngle(position);
-    feedback_.velocity_rad_s = decode((data[3] << 4) | (data[4] >> 4), kVMax, 4095);
-    feedback_.torque_nm = decode(((data[4] & 15) << 8) | data[5], t_max_, 4095);
-    feedback_.last_rx_ms = HAL_GetTick();
-    feedback_.valid = true;
+    Feedback_.single_turn_rad = wrappedAngle(position);
+    Feedback_.velocity_rad_s = decode((data[3] << 4) | (data[4] >> 4), kVMax, 4095);
+    Feedback_.torque_nm = decode(((data[4] & 15) << 8) | data[5], t_max_, 4095);
+    Feedback_.last_rx_ms = HAL_GetTick();
+    Feedback_.valid = true;
     if ((data[0] >> 4) >= 8) {
         enabled_ = false;
         cacheTarget({}, torque_limit_);

@@ -43,19 +43,19 @@ bool startWithInterrupt(FDCAN_HandleTypeDef* bus) noexcept {
 void drain(FDCAN_HandleTypeDef* bus, uint32_t fifo) noexcept {
     // FDCAN2 FIFO1 holds up to 64 bytes. HAL copies before we can inspect the DLC.
     std::array<uint8_t, 64> buffer{};
-    FDCAN_RxHeaderTypeDef header{};
+    FDCAN_RxHeaderTypeDef Header{};
     while (HAL_FDCAN_GetRxFifoFillLevel(bus, fifo)) {
-        if (HAL_FDCAN_GetRxMessage(bus, fifo, &header, buffer.data()) != HAL_OK) break;
-        if (dispatchFd(bus, header, buffer)) continue;
-        if (header.IdType != FDCAN_STANDARD_ID || header.RxFrameType != FDCAN_DATA_FRAME ||
-            header.DataLength != FDCAN_DLC_BYTES_8) continue;
-        const bool classic = header.FDFormat == FDCAN_CLASSIC_CAN && header.BitRateSwitch == FDCAN_BRS_OFF;
-        const bool fd_brs = header.FDFormat == FDCAN_FD_CAN && header.BitRateSwitch == FDCAN_BRS_ON;
+        if (HAL_FDCAN_GetRxMessage(bus, fifo, &Header, buffer.data()) != HAL_OK) break;
+        if (dispatchFd(bus, Header, buffer)) continue;
+        if (Header.IdType != FDCAN_STANDARD_ID || Header.RxFrameType != FDCAN_DATA_FRAME ||
+            Header.DataLength != FDCAN_DLC_BYTES_8) continue;
+        const bool classic = Header.FDFormat == FDCAN_CLASSIC_CAN && Header.BitRateSwitch == FDCAN_BRS_OFF;
+        const bool fd_brs = Header.FDFormat == FDCAN_FD_CAN && Header.BitRateSwitch == FDCAN_BRS_ON;
         motor_can::Payload payload{};
         std::copy_n(buffer.begin(), payload.size(), payload.begin());
-        if (classic && DjiMotorGroup::dispatch(bus, header.Identifier, payload)) continue;
+        if (classic && DjiMotorGroup::dispatch(bus, Header.Identifier, payload)) continue;
         if (fd_brs || classic) {
-            DmMotor::dispatch(bus, header.Identifier, payload, fd_brs);
+            DmMotor::dispatch(bus, Header.Identifier, payload, fd_brs);
         }
     }
 }
@@ -63,7 +63,7 @@ void drain(FDCAN_HandleTypeDef* bus, uint32_t fifo) noexcept {
 
 bool can_bus::subscribeFd(FDCAN_HandleTypeDef& bus, uint32_t id, void* context, FdReceiver receive) noexcept {
     if (!context || !receive || id > 0x7ff || bus.Init.FrameFormat == FDCAN_FRAME_CLASSIC) return false;
-    IrqGuard guard;
+    IrqGuard Guard;
     FdSubscription* freeSlot = nullptr;
     for (auto& entry : fd_subscriptions) {
         if ((entry.bus == &bus && entry.id == id) || entry.context == context) {
@@ -76,7 +76,7 @@ bool can_bus::subscribeFd(FDCAN_HandleTypeDef& bus, uint32_t id, void* context, 
 }
 
 void can_bus::unsubscribeFd(void* context) noexcept {
-    IrqGuard guard;
+    IrqGuard Guard;
     for (auto& entry : fd_subscriptions) {
         if (entry.context == context) entry = {};
     }
@@ -91,17 +91,17 @@ bool can_bus::enqueueFd(FDCAN_HandleTypeDef& bus, uint32_t id, std::span<const u
     const auto dlc = std::find(kFdLengths.begin(), kFdLengths.end(), length);
     if (dlc == kFdLengths.end() || id > 0x7ff || bus.Init.FrameFormat == FDCAN_FRAME_CLASSIC ||
         bus.Init.TxElmtSize * 4U < length + 8U) return false;
-    FDCAN_TxHeaderTypeDef header{};
-    header.Identifier = id;
-    header.IdType = FDCAN_STANDARD_ID;
-    header.TxFrameType = FDCAN_DATA_FRAME;
-    header.DataLength = static_cast<uint32_t>(dlc - kFdLengths.begin());
-    header.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
-    header.BitRateSwitch = motor_can::usesFdBrs(&bus) ? FDCAN_BRS_ON : FDCAN_BRS_OFF;
-    header.FDFormat = FDCAN_FD_CAN;
-    header.TxEventFifoControl = FDCAN_NO_TX_EVENTS;
-    IrqGuard guard;
-    const bool queued = HAL_FDCAN_AddMessageToTxFifoQ(&bus, &header, buffer.data()) == HAL_OK;
+    FDCAN_TxHeaderTypeDef Header{};
+    Header.Identifier = id;
+    Header.IdType = FDCAN_STANDARD_ID;
+    Header.TxFrameType = FDCAN_DATA_FRAME;
+    Header.DataLength = static_cast<uint32_t>(dlc - kFdLengths.begin());
+    Header.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
+    Header.BitRateSwitch = motor_can::usesFdBrs(&bus) ? FDCAN_BRS_ON : FDCAN_BRS_OFF;
+    Header.FDFormat = FDCAN_FD_CAN;
+    Header.TxEventFifoControl = FDCAN_NO_TX_EVENTS;
+    IrqGuard Guard;
+    const bool queued = HAL_FDCAN_AddMessageToTxFifoQ(&bus, &Header, buffer.data()) == HAL_OK;
     return queued;
 }
 
@@ -113,11 +113,11 @@ bool can_bus::start(FDCAN_HandleTypeDef* bus) noexcept {
         if (HAL_FDCAN_ConfigTxDelayCompensation(bus, offset, 0) != HAL_OK ||
             HAL_FDCAN_EnableTxDelayCompensation(bus) != HAL_OK) return false;
     }
-    FDCAN_FilterTypeDef filter{};
-    filter.IdType = FDCAN_STANDARD_ID;
-    filter.FilterType = FDCAN_FILTER_MASK;
-    filter.FilterConfig = bus->Init.RxFifo0ElmtsNbr ? FDCAN_FILTER_TO_RXFIFO0 : FDCAN_FILTER_TO_RXFIFO1;
-    return HAL_FDCAN_ConfigFilter(bus, &filter) == HAL_OK &&
+    FDCAN_FilterTypeDef Filter{};
+    Filter.IdType = FDCAN_STANDARD_ID;
+    Filter.FilterType = FDCAN_FILTER_MASK;
+    Filter.FilterConfig = bus->Init.RxFifo0ElmtsNbr ? FDCAN_FILTER_TO_RXFIFO0 : FDCAN_FILTER_TO_RXFIFO1;
+    return HAL_FDCAN_ConfigFilter(bus, &Filter) == HAL_OK &&
            HAL_FDCAN_ConfigGlobalFilter(bus, FDCAN_REJECT, FDCAN_REJECT,
                                         FDCAN_REJECT_REMOTE, FDCAN_REJECT_REMOTE) == HAL_OK &&
            startWithInterrupt(bus);

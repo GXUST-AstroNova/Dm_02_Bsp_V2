@@ -55,7 +55,7 @@ class Ws2812Codec {
     /** 时序是否合法（SPI 时钟可生成合规的 WS2812 波形）。 */
     bool ok() const noexcept { return ok_; }
 
-    const Timing &getTiming() const noexcept { return timing_; }
+    const Timing &getTiming() const noexcept { return Timing_; }
 
     /** 编码每个像素占用的字节数（= 3 * N；6 MHz 时为 24）。 */
     uint16_t bytesPerLed() const noexcept { return bytes_per_led_; }
@@ -74,7 +74,7 @@ class Ws2812Codec {
     static uint8_t scale(uint8_t value, uint8_t brightness) noexcept;
 
     bool ok_ = false;
-    Timing timing_{};
+    Timing Timing_{};
     uint16_t bytes_per_led_ = 0U;
 };
 

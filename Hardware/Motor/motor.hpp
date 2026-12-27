@@ -28,5 +28,5 @@ public:
     [[nodiscard]] MotorFeedback feedback() const noexcept;
 protected:
     Motor() = default;
-    MotorFeedback feedback_{};
+    MotorFeedback Feedback_{};
 };

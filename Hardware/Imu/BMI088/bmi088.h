@@ -88,7 +88,7 @@ private:
     enum class Xfer : uint8_t { Idle, Accel, Gyro, Complete, Recovering };
 
     SPI_HandleTypeDef *hspi_;
-    Config cfg_;
+    Config Cfg_;
     uint8_t accel_chip_id_{}, gyro_chip_id_{}, accel_err_reg_{};
     float accel_lsb_per_g_{}, gyro_lsb_per_dps_{};
     volatile Xfer xfer_ = Xfer::Idle;

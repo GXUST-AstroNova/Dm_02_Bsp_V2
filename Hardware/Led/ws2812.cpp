@@ -1,11 +1,11 @@
 #include "ws2812.h"
 
 Ws2812::Ws2812(SPI_HandleTypeDef *spi, const Config &config) noexcept
-    : spi_(spi), config_(config), codec_(config.spi_clock_hz) {}
+    : spi_(spi), Config_(config), Codec_(config.spi_clock_hz) {}
 
 bool Ws2812::startTransfer() noexcept {
     const uint16_t len =
-        codec_.encode(&color_, 1U, config_.order, config_.brightness, tx_buf_,
+        Codec_.encode(&Color_, 1U, Config_.order, Config_.brightness, tx_buf_,
                       static_cast<uint16_t>(sizeof(tx_buf_)));
     if (len == 0U) {
         ++error_count_;
@@ -27,7 +27,7 @@ int8_t Ws2812::init() noexcept {
         ++error_count_;
         return -1;
     }
-    if (!codec_.ok()) {
+    if (!Codec_.ok()) {
         ++error_count_;
         return -1;
     }
@@ -42,7 +42,7 @@ int8_t Ws2812::init() noexcept {
     HAL_NVIC_EnableIRQ(SPI6_IRQn);
 
     ready_ = true;
-    color_ = LedColor{0U, 0U, 0U};
+    Color_ = LedColor{0U, 0U, 0U};
     if (!startTransfer()) {
         ready_ = false;
         return -1;
@@ -52,8 +52,8 @@ int8_t Ws2812::init() noexcept {
     return 0;
 }
 
-bool Ws2812::setColor(LedColor color) noexcept {
-    color_ = color;
+bool Ws2812::setColor(LedColor Color) noexcept {
+    Color_ = Color;
     return ready_;
 }
 
@@ -72,7 +72,7 @@ bool Ws2812::show(uint32_t now_ms) noexcept {
     }
     if (has_shown_ &&
         static_cast<uint32_t>(now_ms - last_start_ms_) <
-            (config_.min_interval_ms != 0U ? config_.min_interval_ms : 1U)) {
+            (Config_.min_interval_ms != 0U ? Config_.min_interval_ms : 1U)) {
         return false;
     }
     if (!startTransfer()) {

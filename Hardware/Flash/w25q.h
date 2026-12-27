@@ -22,13 +22,13 @@
 // ---------------------------------------------------------------------------
 // 用法
 // ---------------------------------------------------------------------------
-//   static W25Qxx flash(&hospi2);
-//   if (flash.init() != W25Qxx::Status::Ok) { /* JEDEC ID 不对，看 flash.jedecId() */ }
+//   static W25Qxx Flash(&hospi2);
+//   if (Flash.init() != W25Qxx::Status::Ok) { /* JEDEC ID 不对，看 Flash.jedecId() */ }
 //
 //   uint8_t buf[256];
-//   flash.eraseSector(0x000000);
-//   flash.write(buf, 0x000000, sizeof(buf));   // 任意长度，自动跨页
-//   flash.read(buf, 0x000000, sizeof(buf));
+//   Flash.eraseSector(0x000000);
+//   Flash.write(buf, 0x000000, sizeof(buf));   // 任意长度，自动跨页
+//   Flash.read(buf, 0x000000, sizeof(buf));
 //
 // 上板验收清单：
 //   init() == Ok 且 jedecId() == 0xEF4017；

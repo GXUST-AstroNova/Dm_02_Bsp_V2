@@ -18,12 +18,12 @@ public:
 
     // Feed successive snapshots from one IMU. Returns true when a new attitude is available.
     bool update(const ImuFeedback& sample) noexcept;
-    [[nodiscard]] Euler eular() const noexcept { return attitude_; }
+    [[nodiscard]] Euler eular() const noexcept { return Attitude_; }
 
 private:
-    FusionAhrs ahrs_{};
+    FusionAhrs Ahrs_{};
     FusionRemapAlignment mounting_;
-    Euler attitude_{};
+    Euler Attitude_{};
     std::uint32_t last_sequence_{};
     std::uint32_t last_sample_ms_{};
     bool configured_{};

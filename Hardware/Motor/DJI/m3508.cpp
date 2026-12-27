@@ -31,7 +31,7 @@ M3508::M3508(FDCAN_HandleTypeDef* bus, uint8_t id, float torque_constant) noexce
 
 bool M3508::init() noexcept {
     if (!bus_ || id_ < 1 || id_ > 8 || !std::isfinite(kt_) || kt_ <= 0) return false;
-    IrqGuard guard;
+    IrqGuard Guard;
     if (registered_) return true;
     auto* group = findGroup(bus_);
     if (!group) group = findGroup(nullptr);
@@ -44,7 +44,7 @@ bool M3508::init() noexcept {
 }
 
 M3508::~M3508() {
-    IrqGuard guard;
+    IrqGuard Guard;
     if (!registered_) return;
     auto* group = findGroup(bus_);
     group->slots[id_ - 1] = nullptr;
@@ -54,7 +54,7 @@ M3508::~M3508() {
 
 bool M3508::setTorque(float torque_nm) noexcept {
     if (!std::isfinite(torque_nm)) return false;
-    IrqGuard guard;
+    IrqGuard Guard;
     if (!registered_) return false;
     const float amps = std::clamp(torque_nm / kt_, -20.0f, 20.0f);
     current_target_ = static_cast<int16_t>(std::lround(amps * kRawPerAmp));
@@ -62,48 +62,48 @@ bool M3508::setTorque(float torque_nm) noexcept {
 }
 
 bool M3508::setCurrentRaw(int32_t current_raw) noexcept {
-    IrqGuard guard;
+    IrqGuard Guard;
     if (!registered_) return false;
     current_target_ = static_cast<int16_t>(std::clamp(current_raw, -kMaxCurrentRaw, kMaxCurrentRaw));
     return true;
 }
 
 int16_t M3508::pendingCurrentRaw() const noexcept {
-    IrqGuard guard;
+    IrqGuard Guard;
     return enabled_ ? current_target_ : 0;
 }
 
 bool M3508::disable() noexcept {
-    IrqGuard guard;
+    IrqGuard Guard;
     current_target_ = 0;
     enabled_ = false;
     return registered_;
 }
 
 bool M3508::enable() noexcept {
-    IrqGuard guard;
+    IrqGuard Guard;
     enabled_ = registered_;
     return enabled_;
 }
 
 bool M3508::resetAccumulatedAngle() noexcept {
-    IrqGuard guard;
-    if (!feedback_.valid) return false;
+    IrqGuard Guard;
+    if (!Feedback_.valid) return false;
     total_counts_ = 0;
-    feedback_.multi_turn_rad = 0;
+    Feedback_.multi_turn_rad = 0;
     return true;
 }
 
 M3508Feedback M3508::feedback() const noexcept {
-    IrqGuard guard;
-    return {feedback_, encoder_counts_, total_counts_, speed_rpm_, current_raw_,
+    IrqGuard Guard;
+    return {Feedback_, encoder_counts_, total_counts_, speed_rpm_, current_raw_,
             current_raw_ / kRawPerAmp, temperature_c_};
 }
 
 void M3508::receive(const motor_can::Payload& data) noexcept {
     const uint16_t raw = (data[0] << 8) | data[1];
     if (raw >= 8192) return;
-    if (feedback_.valid) {
+    if (Feedback_.valid) {
         int delta = raw - encoder_counts_;
         if (delta > 4096) delta -= 8192;
         if (delta < -4096) delta += 8192;
@@ -115,18 +115,18 @@ void M3508::receive(const motor_can::Payload& data) noexcept {
     speed_rpm_ = signedWord(data[2], data[3]);
     current_raw_ = signedWord(data[4], data[5]);
     temperature_c_ = data[6];
-    feedback_.single_turn_rad = (raw < 4096 ? raw : raw - 8192) * kRadiansPerCount;
-    feedback_.multi_turn_rad = total_counts_ * kRadiansPerCount;
-    feedback_.velocity_rad_s = speed_rpm_ * (std::numbers::pi_v<float> / 30);
-    feedback_.torque_nm = current_raw_ * (kt_ / kRawPerAmp);
-    feedback_.last_rx_ms = HAL_GetTick();
-    feedback_.valid = true;
+    Feedback_.single_turn_rad = (raw < 4096 ? raw : raw - 8192) * kRadiansPerCount;
+    Feedback_.multi_turn_rad = total_counts_ * kRadiansPerCount;
+    Feedback_.velocity_rad_s = speed_rpm_ * (std::numbers::pi_v<float> / 30);
+    Feedback_.torque_nm = current_raw_ * (kt_ / kRawPerAmp);
+    Feedback_.last_rx_ms = HAL_GetTick();
+    Feedback_.valid = true;
 }
 
 bool DjiMotorGroup::dispatch(FDCAN_HandleTypeDef* bus, uint16_t feedback_id,
                              const motor_can::Payload& data) noexcept {
     if (!bus || feedback_id < 0x201 || feedback_id > 0x208) return false;
-    IrqGuard guard;
+    IrqGuard Guard;
     auto* group = findGroup(bus);
     auto* motor = group ? group->slots[feedback_id - 0x201] : nullptr;
     if (!motor) return false;
@@ -135,10 +135,10 @@ bool DjiMotorGroup::dispatch(FDCAN_HandleTypeDef* bus, uint16_t feedback_id,
 }
 
 SendResult DjiMotorGroup::sendAll() noexcept {
-    SendResult result{};
+    SendResult Result{};
     for (auto& group : groups) {
         for (unsigned first : {0u, 4u}) {
-            IrqGuard guard;
+            IrqGuard Guard;
             motor_can::Payload bytes{};
             bool populated = false;
             for (unsigned i = 0; i < 4; ++i) {
@@ -150,10 +150,10 @@ SendResult DjiMotorGroup::sendAll() noexcept {
                 bytes[2 * i + 1] = uint8_t(raw);
             }
             if (populated) {
-                ++result.attempted_frames;
-                result.queued_frames += motor_can::enqueue(group.bus, first == 0 ? 0x200 : 0x1ff, bytes);
+                ++Result.attempted_frames;
+                Result.queued_frames += motor_can::enqueue(group.bus, first == 0 ? 0x200 : 0x1ff, bytes);
             }
         }
     }
-    return result;
+    return Result;
 }

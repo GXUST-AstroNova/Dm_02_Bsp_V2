@@ -91,7 +91,7 @@ public:
     /** 清空未完成的半帧缓冲（不清空累计统计）。 */
     void reset() noexcept { used_ = 0U; }
     /** 返回累计解析统计快照。 */
-    [[nodiscard]] ParserStats stats() const noexcept { return stats_; }
+    [[nodiscard]] ParserStats stats() const noexcept { return Stats_; }
 
 private:
     void consumeByte(std::uint8_t byte, void* context, FrameCallback callback,
@@ -100,7 +100,7 @@ private:
 
     std::array<std::uint8_t, kMaxFrameLength> buffer_{};  ///< 接收/重同步缓冲（最大 309B，可容纳 21B 遥控帧）。
     std::size_t used_{};                                  ///< buffer_ 中当前有效字节数。
-    ParserStats stats_{};                                 ///< 累计解析统计。
+    ParserStats Stats_{};                                 ///< 累计解析统计。
     LinkMode mode_{LinkMode::Standard};                   ///< 当前链路模式，决定是否识别 0xA9 遥控帧。
 };
 

@@ -16,10 +16,10 @@
 //   发送约 32 µs。帧尾 MOSI 保持低电平，两次 show 间隔由 min_interval_ms 保证锁存。
 //
 // 用法：
-//   static Ws2812 led(&hspi6, Ws2812::Config{});
-//   led.init();                                  // 异步发送一帧全黑
-//   led.setColor({255, 0, 0});
-//   if (!led.busy()) { (void)led.show(HAL_GetTick()); }   // 主循环调用，立即返回
+//   static Ws2812 Led(&hspi6, Ws2812::Config{});
+//   Led.init();                                  // 异步发送一帧全黑
+//   Led.setColor({255, 0, 0});
+//   if (!Led.busy()) { (void)Led.show(HAL_GetTick()); }   // 主循环调用，立即返回
 //
 
 #ifndef DM_02_BSP_WS2812_H
@@ -49,9 +49,9 @@ class Ws2812 {
     int8_t init() noexcept;
 
     /** 只更新目标颜色（影子），不发送。 */
-    bool setColor(LedColor color) noexcept;
+    bool setColor(LedColor Color) noexcept;
 
-    LedColor getColor() const noexcept { return color_; }
+    LedColor getColor() const noexcept { return Color_; }
 
     /**
      * 非阻塞刷新：把当前颜色编码后启动 SPI6 中断发送，立即返回。
@@ -79,9 +79,9 @@ class Ws2812 {
     bool startTransfer() noexcept;
 
     SPI_HandleTypeDef *spi_ = nullptr;
-    Config config_{};
-    Ws2812Codec codec_;
-    LedColor color_{};
+    Config Config_{};
+    Ws2812Codec Codec_;
+    LedColor Color_{};
     uint8_t tx_buf_[3U * Ws2812Codec::kMaxBitsPerSymbol]{}; ///< 6 MHz 时实际用 24 B
     uint32_t last_start_ms_ = 0U;
     uint32_t show_count_ = 0U;

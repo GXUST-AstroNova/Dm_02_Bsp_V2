@@ -56,10 +56,10 @@ Ws2812Codec::Ws2812Codec(uint32_t spi_clock_hz) noexcept {
         return;
     }
 
-    timing_.bits_per_symbol = static_cast<uint8_t>(n);
-    timing_.t0h_bits = static_cast<uint8_t>(h0);
-    timing_.t1h_bits = static_cast<uint8_t>(h1);
-    timing_.bit_period_ns = tbit;
+    Timing_.bits_per_symbol = static_cast<uint8_t>(n);
+    Timing_.t0h_bits = static_cast<uint8_t>(h0);
+    Timing_.t1h_bits = static_cast<uint8_t>(h1);
+    Timing_.bit_period_ns = tbit;
     bytes_per_led_ = static_cast<uint16_t>(3U * static_cast<uint16_t>(n)); // 24 bit * n / 8
     ok_ = true;
 }
@@ -93,7 +93,7 @@ uint16_t Ws2812Codec::encode(const LedColor *pixels, uint16_t count, LedColorOrd
     uint32_t pos = 0U;
     uint8_t byte = 0U;
     uint8_t filled = 0U;
-    const uint8_t n = timing_.bits_per_symbol;
+    const uint8_t n = Timing_.bits_per_symbol;
 
     for (uint16_t i = 0U; i < count; ++i) {
         const LedColor &c = pixels[i];
@@ -103,7 +103,7 @@ uint16_t Ws2812Codec::encode(const LedColor *pixels, uint16_t count, LedColorOrd
             const uint8_t value = rgb[channel[k]];
             for (int bit = 7; bit >= 0; --bit) {
                 const bool one = ((value >> static_cast<uint8_t>(bit)) & 0x01U) != 0U;
-                const uint8_t ones = one ? timing_.t1h_bits : timing_.t0h_bits;
+                const uint8_t ones = one ? Timing_.t1h_bits : Timing_.t0h_bits;
                 for (uint8_t b = 0U; b < n; ++b) {
                     byte = static_cast<uint8_t>((static_cast<uint16_t>(byte) << 1U) |
                                                 ((b < ones) ? 1U : 0U));

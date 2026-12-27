@@ -22,5 +22,5 @@ protected:
                      bool failsafe, bool frame_lost) noexcept;
 
 private:
-    RcSnapshot frame_{};
+    RcSnapshot Frame_{};
 };

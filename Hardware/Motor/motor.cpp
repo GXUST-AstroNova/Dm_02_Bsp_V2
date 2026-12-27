@@ -2,6 +2,6 @@
 #include "irq_guard.hpp"
 
 MotorFeedback Motor::feedback() const noexcept {
-    IrqGuard guard;
-    return feedback_;
+    IrqGuard Guard;
+    return Feedback_;
 }

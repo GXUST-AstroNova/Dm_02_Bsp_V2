@@ -28,8 +28,8 @@ public:
     [[nodiscard]] bool online(std::uint32_t timeout_ms = kDefaultTimeoutMs) const noexcept;
 
 protected:
-    void publish(ImuFeedback sample) noexcept;
+    void publish(ImuFeedback Sample) noexcept;
 
 private:
-    ImuFeedback feedback_{};
+    ImuFeedback Feedback_{};
 };

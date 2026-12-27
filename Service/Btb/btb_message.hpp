@@ -30,27 +30,27 @@ public:
     static_assert(kPayloadSize >= 1 && kPayloadSize <= btb::kMaxPayload);
     static_assert(std::is_trivially_copyable_v<Payload>, "中断快照要求载荷可平凡复制");
 
-    BtbMessage(std::uint32_t id, Payload initial) noexcept
-        : BtbMessageBase(id, std::span<std::uint8_t>{rx_storage_, kPayloadSize}), payload_(initial) {}
+    BtbMessage(std::uint32_t id, Payload Initial) noexcept
+        : BtbMessageBase(id, std::span<std::uint8_t>{rx_storage_, kPayloadSize}), Payload_(Initial) {}
 
     void set(const Payload& payload) noexcept {
-        IrqGuard guard;
-        payload_ = payload;
+        IrqGuard Guard;
+        Payload_ = payload;
     }
     [[nodiscard]] Payload value() const noexcept {
-        IrqGuard guard;
-        return payload_;
+        IrqGuard Guard;
+        return Payload_;
     }
     bool encode(std::span<std::uint8_t> out) const noexcept override {
         return out.size() == kPayloadSize && Codec::encode(value(), out.data());
     }
     bool decode(std::span<const std::uint8_t> in) noexcept override {
-        Payload next{};
-        if (in.size() != kPayloadSize || !Codec::decode(in.data(), next)) return false;
-        set(next);
+        Payload Next{};
+        if (in.size() != kPayloadSize || !Codec::decode(in.data(), Next)) return false;
+        set(Next);
         return true;
     }
 private:
     std::uint8_t rx_storage_[kPayloadSize]{};
-    Payload payload_;
+    Payload Payload_;
 };

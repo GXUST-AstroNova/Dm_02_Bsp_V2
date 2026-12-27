@@ -57,8 +57,8 @@ bool txAllowedForMode(std::uint16_t cmd_id, LinkMode mode) noexcept {
 
 }  // namespace
 
-RefereeService::RefereeService(RefereePortBinding binding) noexcept
-    : uart_(binding.uart), mode_(binding.mode), parser_(binding.mode) {
+RefereeService::RefereeService(RefereePortBinding Binding) noexcept
+    : uart_(Binding.uart), mode_(Binding.mode), Parser_(Binding.mode) {
     const auto id = uart_bsp::Register({
         uart_,
         this,
@@ -90,13 +90,13 @@ bool RefereeService::init() noexcept {
         return false;
     }
     {
-        IrqGuard guard;
+        IrqGuard Guard;
         tx_head_ = 0U;
         tx_tail_ = 0U;
         tx_count_ = 0U;
         tx_inflight_ = 0xFFU;
         tx_seq_ = 0U;
-        tx_stats_ = TxStats{};
+        TxStats_ = TxStats{};
         tx_last_ms_.fill(0U);
         tx_has_sent_.fill(false);
         tx_error_pending_ = false;
@@ -119,7 +119,7 @@ void RefereeService::poll() noexcept {
     bool rx_error = false;
     bool rx_armed = true;
     {
-        IrqGuard guard;
+        IrqGuard Guard;
         tx_error = tx_error_pending_;
         rx_error = rx_error_pending_;
         rx_armed = rx_armed_;
@@ -128,17 +128,17 @@ void RefereeService::poll() noexcept {
     }
     if (tx_error) {
         (void)HAL_UART_AbortTransmit(uart_);
-        IrqGuard guard;
+        IrqGuard Guard;
         tx_head_ = 0U;
         tx_tail_ = 0U;
         tx_count_ = 0U;
         tx_inflight_ = 0xFFU;
-        ++tx_stats_.errors;
+        ++TxStats_.errors;
     }
     if (rx_error) {
         (void)HAL_UART_AbortReceive(uart_);
         if (!arm()) {
-            IrqGuard guard;
+            IrqGuard Guard;
             ++rearm_errors_;
         }
         rx_rearm_attempt_ms_ = HAL_GetTick();
@@ -150,13 +150,13 @@ void RefereeService::poll() noexcept {
             rx_rearm_attempt_ms_ = now;
             bool still_disarmed = false;
             {
-                IrqGuard guard;
+                IrqGuard Guard;
                 still_disarmed = !rx_armed_;
             }
             if (still_disarmed) {
                 (void)HAL_UART_AbortReceive(uart_);
                 if (!arm()) {
-                    IrqGuard guard;
+                    IrqGuard Guard;
                     ++rearm_errors_;
                 }
             }
@@ -205,7 +205,7 @@ void RefereeService::onRxEvent(UART_HandleTypeDef* uart, std::uint16_t size) noe
     const auto available = std::min<std::size_t>(size, kRxBufferSize);
     std::copy_n(s_rx_buffer, available, s_parse_buffer);
     if (!arm()) ++rearm_errors_;
-    parser_.feed(std::span<const std::uint8_t>(s_parse_buffer).first(available),
+    Parser_.feed(std::span<const std::uint8_t>(s_parse_buffer).first(available),
                  this, frameTrampoline, remoteTrampoline);
 }
 
@@ -223,27 +223,27 @@ void RefereeService::onError(UART_HandleTypeDef* uart) noexcept {
 }
 
 void RefereeService::onFrame(const FrameView& frame) noexcept {
-    switch (decode(frame, mode_, data_)) {
+    switch (decode(frame, mode_, Data_)) {
     case DecodeResult::Accepted:
-        ++decoder_.accepted;
+        ++Decoder_.accepted;
         last_rx_ms_ = HAL_GetTick();
         break;
     case DecodeResult::Unknown:
-        ++decoder_.unknown_commands;
+        ++Decoder_.unknown_commands;
         break;
     case DecodeResult::Unsupported:
-        ++decoder_.unsupported_for_link;
+        ++Decoder_.unsupported_for_link;
         break;
     case DecodeResult::InvalidLength:
-        ++decoder_.payload_length_errors;
+        ++Decoder_.payload_length_errors;
         break;
     }
 }
 
 void RefereeService::onRemote(const RemoteControlState& remote) noexcept {
     if (mode_ != LinkMode::Video) return;
-    data_.remote_control = remote;
-    data_.has_remote_control = true;
+    Data_.remote_control = remote;
+    Data_.has_remote_control = true;
     remote_last_rx_ms_ = HAL_GetTick();
 }
 
@@ -253,7 +253,7 @@ void RefereeService::onTxComplete(UART_HandleTypeDef* uart) noexcept {
     tx_inflight_ = 0xFFU;
     tx_head_ = static_cast<std::uint8_t>((tx_head_ + 1U) % kTxQueueDepth);
     --tx_count_;
-    ++tx_stats_.sent;
+    ++TxStats_.sent;
     if (tx_count_ != 0U) startNextTxLocked();
 }
 
@@ -264,7 +264,7 @@ void RefereeService::startNextTxLocked() noexcept {
             tx_inflight_ = tx_head_;
             return;
         }
-        ++tx_stats_.errors;
+        ++TxStats_.errors;
         tx_inflight_ = 0xFFU;
         tx_head_ = static_cast<std::uint8_t>((tx_head_ + 1U) % kTxQueueDepth);
         --tx_count_;
@@ -272,23 +272,23 @@ void RefereeService::startNextTxLocked() noexcept {
 }
 
 void RefereeService::noteInvalidTx() noexcept {
-    IrqGuard guard;
-    ++tx_stats_.invalid;
+    IrqGuard Guard;
+    ++TxStats_.invalid;
 }
 
 bool RefereeService::enqueueFrame(std::uint16_t cmd_id,
                                   std::span<const std::uint8_t> data) noexcept {
-    IrqGuard guard;
+    IrqGuard Guard;
     if (!ready_ || uart_ == nullptr || uart_->hdmatx == nullptr) {
-        ++tx_stats_.invalid;
+        ++TxStats_.invalid;
         return false;
     }
     if (!txAllowedForMode(cmd_id, mode_)) {
-        ++tx_stats_.link_rejected;
+        ++TxStats_.link_rejected;
         return false;
     }
     if (data.size() > kMaxDataLength) {
-        ++tx_stats_.invalid;
+        ++TxStats_.invalid;
         return false;
     }
     const int rate_index = txRateIndex(cmd_id);
@@ -296,24 +296,24 @@ bool RefereeService::enqueueFrame(std::uint16_t cmd_id,
     if (rate_index >= 0 && tx_has_sent_[static_cast<std::size_t>(rate_index)] &&
         static_cast<std::uint32_t>(now - tx_last_ms_[static_cast<std::size_t>(rate_index)]) <
             kTxRateIntervalsMs[static_cast<std::size_t>(rate_index)]) {
-        ++tx_stats_.rate_limited;
+        ++TxStats_.rate_limited;
         return false;
     }
     if (tx_count_ >= kTxQueueDepth) {
-        ++tx_stats_.queue_full;
+        ++TxStats_.queue_full;
         return false;
     }
     auto& slot = s_tx_slots[tx_tail_];
     const auto length = encodeFrame(cmd_id, tx_seq_, data, slot.bytes);
     if (length == 0U) {
-        ++tx_stats_.invalid;
+        ++TxStats_.invalid;
         return false;
     }
     slot.length = static_cast<std::uint16_t>(length);
     ++tx_seq_;
     tx_tail_ = static_cast<std::uint8_t>((tx_tail_ + 1U) % kTxQueueDepth);
     ++tx_count_;
-    ++tx_stats_.queued;
+    ++TxStats_.queued;
     if (rate_index >= 0) {
         tx_last_ms_[static_cast<std::size_t>(rate_index)] = now;
         tx_has_sent_[static_cast<std::size_t>(rate_index)] = true;
@@ -322,7 +322,7 @@ bool RefereeService::enqueueFrame(std::uint16_t cmd_id,
     return true;
 }
 
-bool RefereeService::sendInteraction(std::uint16_t subcommand, InteractionTarget target,
+bool RefereeService::sendInteraction(std::uint16_t subcommand, InteractionTarget Target,
                                      std::span<const std::uint8_t> content) noexcept {
     if (content.size() > kMaxInteractionPayload) {
         noteInvalidTx();
@@ -330,28 +330,28 @@ bool RefereeService::sendInteraction(std::uint16_t subcommand, InteractionTarget
     }
     std::array<std::uint8_t, kMaxInteractionDataLength> data{};
     putU16At(data.data(), subcommand);
-    putU16At(data.data() + 2U, target.sender_id);
-    putU16At(data.data() + 4U, target.receiver_id);
+    putU16At(data.data() + 2U, Target.sender_id);
+    putU16At(data.data() + 4U, Target.receiver_id);
     std::copy(content.begin(), content.end(), data.begin() + kInteractionHeaderLength);
     return enqueueFrame(0x0301U, std::span<const std::uint8_t>(data).first(
                                      kInteractionHeaderLength + content.size()));
 }
 
-bool RefereeService::deleteLayer(InteractionTarget target, std::uint8_t layer) noexcept {
+bool RefereeService::deleteLayer(InteractionTarget Target, std::uint8_t layer) noexcept {
     if (layer > 9U) {
         noteInvalidTx();
         return false;
     }
     const std::array<std::uint8_t, 2> content{1U, layer};
-    return sendInteraction(0x0100U, target, content);
+    return sendInteraction(0x0100U, Target, content);
 }
 
-bool RefereeService::deleteAllLayers(InteractionTarget target) noexcept {
+bool RefereeService::deleteAllLayers(InteractionTarget Target) noexcept {
     const std::array<std::uint8_t, 2> content{2U, 0U};
-    return sendInteraction(0x0100U, target, content);
+    return sendInteraction(0x0100U, Target, content);
 }
 
-bool RefereeService::drawFigures(InteractionTarget target,
+bool RefereeService::drawFigures(InteractionTarget Target,
                                  std::span<const Graphic> figures) noexcept {
     std::uint16_t subcommand{};
     std::size_t content_size{};
@@ -372,11 +372,11 @@ bool RefereeService::drawFigures(InteractionTarget target,
             return false;
         }
     }
-    return sendInteraction(subcommand, target,
+    return sendInteraction(subcommand, Target,
                            std::span<const std::uint8_t>(content).first(content_size));
 }
 
-bool RefereeService::drawCharacter(InteractionTarget target, const Graphic& graphic,
+bool RefereeService::drawCharacter(InteractionTarget Target, const Graphic& graphic,
                                    std::span<const std::uint8_t> utf16le) noexcept {
     if (utf16le.size() > 30U) {
         noteInvalidTx();
@@ -388,17 +388,17 @@ bool RefereeService::drawCharacter(InteractionTarget target, const Graphic& grap
         return false;
     }
     std::copy(utf16le.begin(), utf16le.end(), content.begin() + 15);
-    return sendInteraction(0x0110U, target, content);
+    return sendInteraction(0x0110U, Target, content);
 }
 
-bool RefereeService::sendSentryCommand(InteractionTarget target,
+bool RefereeService::sendSentryCommand(InteractionTarget Target,
                                        std::uint32_t command) noexcept {
     std::array<std::uint8_t, 4> content{};
     putU32At(content.data(), command);
-    return sendInteraction(0x0120U, target, content);
+    return sendInteraction(0x0120U, Target, content);
 }
 
-bool RefereeService::sendRadarCommand(InteractionTarget target,
+bool RefereeService::sendRadarCommand(InteractionTarget Target,
                                       const RadarCommandData& command) noexcept {
     std::array<std::uint8_t, 13> content{};
     content[0] = command.radar_cmd;
@@ -407,16 +407,16 @@ bool RefereeService::sendRadarCommand(InteractionTarget target,
     content[8] = command.armor_fortify_command;
     putU16At(content.data() + 9U, command.fortify_center_x);
     putU16At(content.data() + 11U, command.fortify_center_y);
-    return sendInteraction(0x0121U, target, content);
+    return sendInteraction(0x0121U, Target, content);
 }
 
-bool RefereeService::sendRobotToRobot(InteractionTarget target, std::uint16_t sub_id,
+bool RefereeService::sendRobotToRobot(InteractionTarget Target, std::uint16_t sub_id,
                                       std::span<const std::uint8_t> payload) noexcept {
     if (sub_id < 0x0200U || sub_id > 0x02FFU || payload.size() > kMaxInteractionPayload) {
         noteInvalidTx();
         return false;
     }
-    return sendInteraction(sub_id, target, payload);
+    return sendInteraction(sub_id, Target, payload);
 }
 
 bool RefereeService::sendMapRobotData(const MapRobotData& data) noexcept {
@@ -482,34 +482,34 @@ bool RefereeService::sendVideoCustomData(std::span<const std::uint8_t> data) noe
 }
 
 RefereeService::Probe RefereeService::probe() const noexcept {
-    IrqGuard guard;
-    Probe snapshot{};
-    snapshot.uart = uart_;
-    snapshot.mode = mode_;
-    snapshot.registered = port_id_ != 0xFFU;
-    snapshot.ready = ready_;
-    snapshot.last_rx_ms = last_rx_ms_;
-    snapshot.remote_last_rx_ms = remote_last_rx_ms_;
-    snapshot.uart_errors = uart_errors_;
-    snapshot.rearm_errors = rearm_errors_;
-    snapshot.parser = parser_.stats();
-    snapshot.decoder = decoder_;
-    snapshot.tx = tx_stats_;
-    snapshot.data = data_;
-    return snapshot;
+    IrqGuard Guard;
+    Probe Snapshot{};
+    Snapshot.uart = uart_;
+    Snapshot.mode = mode_;
+    Snapshot.registered = port_id_ != 0xFFU;
+    Snapshot.ready = ready_;
+    Snapshot.last_rx_ms = last_rx_ms_;
+    Snapshot.remote_last_rx_ms = remote_last_rx_ms_;
+    Snapshot.uart_errors = uart_errors_;
+    Snapshot.rearm_errors = rearm_errors_;
+    Snapshot.Parser = Parser_.stats();
+    Snapshot.Decoder = Decoder_;
+    Snapshot.Tx = TxStats_;
+    Snapshot.Data = Data_;
+    return Snapshot;
 }
 
 bool RefereeService::online(std::uint32_t timeout_ms) const noexcept {
-    const auto snapshot = probe();
-    return snapshot.ready && snapshot.last_rx_ms != 0U &&
-           HAL_GetTick() - snapshot.last_rx_ms <= timeout_ms;
+    const auto Snapshot = probe();
+    return Snapshot.ready && Snapshot.last_rx_ms != 0U &&
+           HAL_GetTick() - Snapshot.last_rx_ms <= timeout_ms;
 }
 
 bool RefereeService::remoteOnline(std::uint32_t timeout_ms) const noexcept {
-    const auto snapshot = probe();
-    return snapshot.ready && snapshot.data.has_remote_control &&
-           snapshot.remote_last_rx_ms != 0U &&
-           HAL_GetTick() - snapshot.remote_last_rx_ms <= timeout_ms;
+    const auto Snapshot = probe();
+    return Snapshot.ready && Snapshot.Data.has_remote_control &&
+           Snapshot.remote_last_rx_ms != 0U &&
+           HAL_GetTick() - Snapshot.remote_last_rx_ms <= timeout_ms;
 }
 
 }  // namespace referee

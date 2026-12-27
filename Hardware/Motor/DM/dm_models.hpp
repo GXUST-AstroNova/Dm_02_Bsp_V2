@@ -11,8 +11,8 @@ public:
     explicit Dm4310(FDCAN_HandleTypeDef* bus) noexcept : DmMotor(bus, checkedTorqueMax<Max>()) {}
 
     template<float Max = kTMax>
-    Dm4310(FDCAN_HandleTypeDef* bus, DmCanId command_id, DmCanId feedback_id) noexcept
-        : DmMotor(bus, checkedTorqueMax<Max>(), command_id, feedback_id) {}
+    Dm4310(FDCAN_HandleTypeDef* bus, DmCanId CommandId, DmCanId FeedbackId) noexcept
+        : DmMotor(bus, checkedTorqueMax<Max>(), CommandId, FeedbackId) {}
 };
 
 class Dm4340 final : public DmMotor {
@@ -23,8 +23,8 @@ public:
     explicit Dm4340(FDCAN_HandleTypeDef* bus) noexcept : DmMotor(bus, checkedTorqueMax<Max>()) {}
 
     template<float Max = kTMax>
-    Dm4340(FDCAN_HandleTypeDef* bus, DmCanId command_id, DmCanId feedback_id) noexcept
-        : DmMotor(bus, checkedTorqueMax<Max>(), command_id, feedback_id) {}
+    Dm4340(FDCAN_HandleTypeDef* bus, DmCanId CommandId, DmCanId FeedbackId) noexcept
+        : DmMotor(bus, checkedTorqueMax<Max>(), CommandId, FeedbackId) {}
 };
 
 class Dm8009p final : public DmMotor {
@@ -35,8 +35,8 @@ public:
     explicit Dm8009p(FDCAN_HandleTypeDef* bus) noexcept : DmMotor(bus, checkedTorqueMax<Max>()) {}
 
     template<float Max = kTMax>
-    Dm8009p(FDCAN_HandleTypeDef* bus, DmCanId command_id, DmCanId feedback_id) noexcept
-        : DmMotor(bus, checkedTorqueMax<Max>(), command_id, feedback_id) {}
+    Dm8009p(FDCAN_HandleTypeDef* bus, DmCanId CommandId, DmCanId FeedbackId) noexcept
+        : DmMotor(bus, checkedTorqueMax<Max>(), CommandId, FeedbackId) {}
 };
 
 class Dm10010 final : public DmMotor {
@@ -47,6 +47,6 @@ public:
     explicit Dm10010(FDCAN_HandleTypeDef* bus) noexcept : DmMotor(bus, checkedTorqueMax<Max>()) {}
 
     template<float Max = kTMax>
-    Dm10010(FDCAN_HandleTypeDef* bus, DmCanId command_id, DmCanId feedback_id) noexcept
-        : DmMotor(bus, checkedTorqueMax<Max>(), command_id, feedback_id) {}
+    Dm10010(FDCAN_HandleTypeDef* bus, DmCanId CommandId, DmCanId FeedbackId) noexcept
+        : DmMotor(bus, checkedTorqueMax<Max>(), CommandId, FeedbackId) {}
 };

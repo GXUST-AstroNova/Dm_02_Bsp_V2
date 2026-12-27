@@ -11,10 +11,10 @@
 //   - play/update/stop 见 Buzzer 基类：只做比较和寄存器写，无 HAL_Delay/忙等。
 //
 // 用法：
-//   static PwmBuzzer buzzer(&htim12, PwmBuzzer::Config{});
-//   buzzer.init();
-//   buzzer.play(kSong, count, HAL_GetTick());   // 非阻塞
-//   // 主循环：buzzer.update(HAL_GetTick());
+//   static PwmBuzzer Beeper(&htim12, PwmBuzzer::Config{});
+//   Beeper.init();
+//   Beeper.play(kSong, count, HAL_GetTick());   // 非阻塞
+//   // 主循环：Beeper.update(HAL_GetTick());
 //
 
 #ifndef DM_02_BSP_PWM_BUZZER_H
@@ -46,7 +46,7 @@ class PwmBuzzer final : public Buzzer {
 
   private:
     TIM_HandleTypeDef *tim_ = nullptr;
-    Config config_{};
+    Config Config_{};
     uint32_t tick_hz_ = 0U;
     uint32_t error_count_ = 0U;
 };

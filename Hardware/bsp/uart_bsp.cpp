@@ -32,7 +32,7 @@ namespace {
 
 /** 已注册端口 + 错误诊断状态 */
 struct PortEntry {
-    Port port{};
+    Port PortValue{};
     std::uint32_t error_count = 0U;
     bool pending = false;
 };
@@ -69,7 +69,7 @@ PortEntry *find_port(UART_HandleTypeDef *huart) noexcept {
         return nullptr;
     }
     for (std::uint8_t i = 0U; i < kMaxPorts; ++i) {
-        if (g_ports[i].port.handle == huart) {
+        if (g_ports[i].PortValue.handle == huart) {
             return &g_ports[i];
         }
     }
@@ -138,20 +138,20 @@ bool irq_of(const USART_TypeDef *instance, IRQn_Type &irq) noexcept {
 // 注册表
 // ===========================================================================
 
-int8_t Register(Port port) noexcept {
-    if (port.handle == nullptr) {
+int8_t Register(Port NewPort) noexcept {
+    if (NewPort.handle == nullptr) {
         return -1;  // 参数非法
     }
     // 同一个句柄重复注册会让分发出现二义性，直接拒绝。
     for (std::uint8_t i = 0U; i < kMaxPorts; ++i) {
-        if (g_ports[i].port.handle == port.handle) {
+        if (g_ports[i].PortValue.handle == NewPort.handle) {
             return -1;
         }
     }
     for (std::uint8_t i = 0U; i < kMaxPorts; ++i) {
-        if (g_ports[i].port.handle == nullptr) {
-            g_ports[i].port = port;
-            g_ports[i].port.id = i;
+        if (g_ports[i].PortValue.handle == nullptr) {
+            g_ports[i].PortValue = NewPort;
+            g_ports[i].PortValue.id = i;
             g_ports[i].error_count = 0U;
             g_ports[i].pending = false;
             return static_cast<int8_t>(i);
@@ -162,8 +162,8 @@ int8_t Register(Port port) noexcept {
 
 void Unregister(void *ctx) noexcept {
     for (std::uint8_t i = 0U; i < kMaxPorts; ++i) {
-        if ((g_ports[i].port.handle != nullptr) && (g_ports[i].port.ctx == ctx)) {
-            g_ports[i].port = Port{};
+        if ((g_ports[i].PortValue.handle != nullptr) && (g_ports[i].PortValue.ctx == ctx)) {
+            g_ports[i].PortValue = Port{};
             g_ports[i].error_count = 0U;
             g_ports[i].pending = false;
         }
@@ -187,16 +187,16 @@ void Reserve(UART_HandleTypeDef *huart) noexcept {
 }
 
 const Port *Get(std::uint8_t id) noexcept {
-    if ((id >= kMaxPorts) || (g_ports[id].port.handle == nullptr)) {
+    if ((id >= kMaxPorts) || (g_ports[id].PortValue.handle == nullptr)) {
         return nullptr;
     }
-    return &g_ports[id].port;
+    return &g_ports[id].PortValue;
 }
 
 std::uint8_t Count() noexcept {
     std::uint8_t n = 0U;
     for (std::uint8_t i = 0U; i < kMaxPorts; ++i) {
-        if (g_ports[i].port.handle != nullptr) {
+        if (g_ports[i].PortValue.handle != nullptr) {
             ++n;
         }
     }
@@ -204,17 +204,17 @@ std::uint8_t Count() noexcept {
 }
 
 bool Port_Error_Pending(std::uint8_t id) noexcept {
-    return (id < kMaxPorts) && (g_ports[id].port.handle != nullptr) && g_ports[id].pending;
+    return (id < kMaxPorts) && (g_ports[id].PortValue.handle != nullptr) && g_ports[id].pending;
 }
 
 void Port_Clear_Pending(std::uint8_t id) noexcept {
-    if ((id < kMaxPorts) && (g_ports[id].port.handle != nullptr)) {
+    if ((id < kMaxPorts) && (g_ports[id].PortValue.handle != nullptr)) {
         g_ports[id].pending = false;
     }
 }
 
 std::uint32_t Port_Error_Count(std::uint8_t id) noexcept {
-    if ((id >= kMaxPorts) || (g_ports[id].port.handle == nullptr)) {
+    if ((id >= kMaxPorts) || (g_ports[id].PortValue.handle == nullptr)) {
         return 0U;
     }
     return g_ports[id].error_count;
@@ -318,8 +318,8 @@ extern "C" void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
         // 已注册端口：置待处理标志、累加计数，再交给驱动自己分类。
         entry->pending = true;
         ++entry->error_count;
-        if (entry->port.on_error != nullptr) {
-            entry->port.on_error(entry->port.ctx, huart);
+        if (entry->PortValue.on_error != nullptr) {
+            entry->PortValue.on_error(entry->PortValue.ctx, huart);
         }
         return;
     }
@@ -339,16 +339,16 @@ extern "C" void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
 
 extern "C" void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
     PortEntry *entry = find_port(huart);
-    if ((entry != nullptr) && (entry->port.rx_event != nullptr)) {
-        entry->port.rx_event(entry->port.ctx, huart, Size);
+    if ((entry != nullptr) && (entry->PortValue.rx_event != nullptr)) {
+        entry->PortValue.rx_event(entry->PortValue.ctx, huart, Size);
     }
     // 未注册的 USART 的接收事件与我方无关，直接忽略。
 }
 
 extern "C" void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart) {
     PortEntry *entry = find_port(huart);
-    if ((entry != nullptr) && (entry->port.tx_complete != nullptr)) {
-        entry->port.tx_complete(entry->port.ctx, huart);
+    if ((entry != nullptr) && (entry->PortValue.tx_complete != nullptr)) {
+        entry->PortValue.tx_complete(entry->PortValue.ctx, huart);
     }
 }
 

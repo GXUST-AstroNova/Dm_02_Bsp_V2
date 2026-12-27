@@ -20,18 +20,18 @@
 ```cpp
 #include "scores/ni.h"   // Hardware/Buzzer 已在 include 路径
 
-static PwmBuzzer buzzer(&htim12, PwmBuzzer::Config{});
-buzzer.init();
-buzzer.play(buzzer_score::kNiSong, buzzer_score::kNiSongCount, HAL_GetTick());
+static PwmBuzzer Beeper(&htim12, PwmBuzzer::Config{});
+Beeper.init();
+Beeper.play(buzzer_score::kNiSong, buzzer_score::kNiSongCount, HAL_GetTick());
 
 // 主循环：
-buzzer.update(HAL_GetTick());
+Beeper.update(HAL_GetTick());
 ```
 
 如只想播放某一段，可直接传数组子区间：
 
 ```cpp
-buzzer.play(&buzzer_score::kNiSong[start], count, HAL_GetTick());
+Beeper.play(&buzzer_score::kNiSong[start], count, HAL_GetTick());
 ```
 
 ## 限制

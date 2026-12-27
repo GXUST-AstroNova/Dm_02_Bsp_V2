@@ -29,9 +29,9 @@
 ```cpp
 #include "pwm_buzzer.h"
 
-static PwmBuzzer buzzer(&htim12, PwmBuzzer::Config{});   // 自动推导 1 MHz 计数
+static PwmBuzzer Beeper(&htim12, PwmBuzzer::Config{});   // 自动推导 1 MHz 计数
 
-void Board_Status_Init(void) { (void)buzzer.init(); }
+void Board_Status_Init(void) { (void)Beeper.init(); }
 
 // 任意音乐段：数组/子区间（指针+个数）均可
 static constexpr BuzzerNote kTwinkle[] = {
@@ -42,11 +42,11 @@ static constexpr BuzzerNote kTwinkle[] = {
 };
 
 void App_Play(void) {
-    buzzer.play(kTwinkle, sizeof(kTwinkle) / sizeof(kTwinkle[0]), HAL_GetTick());
+    Beeper.play(kTwinkle, sizeof(kTwinkle) / sizeof(kTwinkle[0]), HAL_GetTick());
 }
 
 void App_Loop(void) {
-    buzzer.update(HAL_GetTick());   // 非阻塞：仅比较/换音
+    Beeper.update(HAL_GetTick());   // 非阻塞：仅比较/换音
 }
 ```
 
@@ -77,7 +77,7 @@ void App_Loop(void) {
 
 ```cpp
 #include "scores/ni.h"
-buzzer.play(buzzer_score::kNiSong, buzzer_score::kNiSongCount, HAL_GetTick());
+Beeper.play(buzzer_score::kNiSong, buzzer_score::kNiSongCount, HAL_GetTick());
 ```
 
 详见 `scores/README.md`（来源、生成方式与限制）。

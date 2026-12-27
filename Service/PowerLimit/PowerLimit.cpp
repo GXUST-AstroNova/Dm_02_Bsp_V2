@@ -45,7 +45,7 @@ PowerLimitResult Apply(M3508* front_left, M3508* back_left, M3508* back_right,
     std::array<std::int16_t, 4> raw;
     std::uint32_t now;
     {
-        IrqGuard guard;
+        IrqGuard Guard;
         for (unsigned i = 0; i < wheels.size(); ++i) {
             samples[i] = wheels[i]->Motor::feedback();
             raw[i] = wheels[i]->pendingCurrentRaw();
@@ -73,25 +73,25 @@ PowerLimitResult Apply(M3508* front_left, M3508* back_left, M3508* back_right,
 
     const double budget = budgetWatts(supercap, now);
     const double before = quadratic + linear + idle;
-    PowerLimitResult result{0, static_cast<float>(before), 0, true, idle <= budget};
+    PowerLimitResult Result{0, static_cast<float>(before), 0, true, idle <= budget};
     if (before <= budget) {
-        result.scale = 1;
+        Result.scale = 1;
     } else if (idle < budget) {
         // Stable positive root of quadratic*s^2 + linear*s = budget - idle.
         // Here at least one current is nonzero, hence quadratic > 0.
         const double room = budget - idle;
         const double scale = 2 * room / (linear + std::sqrt(linear * linear + 4 * quadratic * room));
-        result.scale = std::nextafter(static_cast<float>(scale), 0.0f);
+        Result.scale = std::nextafter(static_cast<float>(scale), 0.0f);
     }
 
     double after = idle;
     for (unsigned i = 0; i < wheels.size(); ++i) {
-        const auto limited = static_cast<std::int16_t>(raw[i] * static_cast<double>(result.scale));
+        const auto limited = static_cast<std::int16_t>(raw[i] * static_cast<double>(Result.scale));
         wheels[i]->setCurrentRaw(limited);
         const double amps = limited * kAmpPerRaw;
         after += kCurrentSqW * amps * amps + std::max(watts_per_amp[i] * amps, 0.0);
     }
-    result.after_w = static_cast<float>(after);
-    return result;
+    Result.after_w = static_cast<float>(after);
+    return Result;
 }
 } // namespace power_limit

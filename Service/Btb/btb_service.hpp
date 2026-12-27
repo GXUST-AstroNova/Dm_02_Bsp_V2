@@ -32,6 +32,6 @@ private:
     void receive(std::span<const std::uint8_t> frame) noexcept;
     FDCAN_HandleTypeDef& bus_;
     BtbMessageBase& message_;
-    btb::Reassembler rx_{};
-    Probe state_;
+    btb::Reassembler Rx_{};
+    Probe State_;
 };

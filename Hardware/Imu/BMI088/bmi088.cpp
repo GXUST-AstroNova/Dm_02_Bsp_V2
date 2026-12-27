@@ -136,7 +136,7 @@ Bmi088::Bmi088(SPI_HandleTypeDef *hspi) noexcept
 }
 
 Bmi088::Bmi088(SPI_HandleTypeDef *hspi, const Config &cfg) noexcept
-    : hspi_(hspi), cfg_(cfg) {
+    : hspi_(hspi), Cfg_(cfg) {
     // 构造函数里刻意不碰 GPIO：全局对象可能在 MX_GPIO_Init() 之前被构造。
     // 片选状态统一由 init() 第一步接管。
 }
@@ -155,19 +155,19 @@ Bmi088::~Bmi088() {
 // -------------------- 片选 --------------------
 
 void Bmi088::selectAccel() noexcept {
-    HAL_GPIO_WritePin(cfg_.accel_cs_port, cfg_.accel_cs_pin, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(Cfg_.accel_cs_port, Cfg_.accel_cs_pin, GPIO_PIN_RESET);
 }
 
 void Bmi088::deselectAccel() noexcept {
-    HAL_GPIO_WritePin(cfg_.accel_cs_port, cfg_.accel_cs_pin, GPIO_PIN_SET);
+    HAL_GPIO_WritePin(Cfg_.accel_cs_port, Cfg_.accel_cs_pin, GPIO_PIN_SET);
 }
 
 void Bmi088::selectGyro() noexcept {
-    HAL_GPIO_WritePin(cfg_.gyro_cs_port, cfg_.gyro_cs_pin, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(Cfg_.gyro_cs_port, Cfg_.gyro_cs_pin, GPIO_PIN_RESET);
 }
 
 void Bmi088::deselectGyro() noexcept {
-    HAL_GPIO_WritePin(cfg_.gyro_cs_port, cfg_.gyro_cs_pin, GPIO_PIN_SET);
+    HAL_GPIO_WritePin(Cfg_.gyro_cs_port, Cfg_.gyro_cs_pin, GPIO_PIN_SET);
 }
 
 // -------------------- 低层 SPI 事务 --------------------
@@ -183,7 +183,7 @@ int8_t Bmi088::writeAccel(uint8_t reg, uint8_t value) noexcept {
 
     selectAccel();
     const HAL_StatusTypeDef st =
-        HAL_SPI_Transmit(hspi_, buf, 2U, cfg_.spi_timeout_ms);
+        HAL_SPI_Transmit(hspi_, buf, 2U, Cfg_.spi_timeout_ms);
     deselectAccel();
 
     return (st == HAL_OK) ? 0 : -1;
@@ -196,7 +196,7 @@ int8_t Bmi088::writeGyro(uint8_t reg, uint8_t value) noexcept {
 
     selectGyro();
     const HAL_StatusTypeDef st =
-        HAL_SPI_Transmit(hspi_, buf, 2U, cfg_.spi_timeout_ms);
+        HAL_SPI_Transmit(hspi_, buf, 2U, Cfg_.spi_timeout_ms);
     deselectGyro();
 
     return (st == HAL_OK) ? 0 : -1;
@@ -223,7 +223,7 @@ int8_t Bmi088::readAccel(uint8_t reg, uint8_t *out, uint16_t len) noexcept {
 
     selectAccel();
     const HAL_StatusTypeDef st =
-        HAL_SPI_TransmitReceive(hspi_, tx, rx, total, cfg_.spi_timeout_ms);
+        HAL_SPI_TransmitReceive(hspi_, tx, rx, total, Cfg_.spi_timeout_ms);
     deselectAccel();
 
     if (st != HAL_OK) {
@@ -255,7 +255,7 @@ int8_t Bmi088::readGyro(uint8_t reg, uint8_t *out, uint16_t len) noexcept {
 
     selectGyro();
     const HAL_StatusTypeDef st =
-        HAL_SPI_TransmitReceive(hspi_, tx, rx, total, cfg_.spi_timeout_ms);
+        HAL_SPI_TransmitReceive(hspi_, tx, rx, total, Cfg_.spi_timeout_ms);
     deselectGyro();
 
     if (st != HAL_OK) {
@@ -304,12 +304,12 @@ int8_t Bmi088::readGyroId() noexcept {
 bool Bmi088::init() {
     if (g_active_imu == this) return true;
     if (!dmaReady() || hspi_->Instance != SPI2 || g_active_imu != nullptr ||
-        !cfg_.accel_cs_port || !cfg_.gyro_cs_port) {
+        !Cfg_.accel_cs_port || !Cfg_.gyro_cs_port) {
         return false;
     }
 
-    const uint8_t acc_range = static_cast<uint8_t>(cfg_.accel_range);
-    const uint8_t gyr_range = static_cast<uint8_t>(cfg_.gyro_range);
+    const uint8_t acc_range = static_cast<uint8_t>(Cfg_.accel_range);
+    const uint8_t gyr_range = static_cast<uint8_t>(Cfg_.gyro_range);
     if (acc_range > 3U || gyr_range > 4U) {
         return false;
     }
@@ -364,11 +364,11 @@ bool Bmi088::init() {
     HAL_Delay(kWriteIdleDelayMs);
     if (writeAccel(kAccConf,
                    static_cast<uint8_t>(kAccConfBwpNormal |
-                                        (cfg_.accel_odr & 0x0FU))) != 0) {
+                                        (Cfg_.accel_odr & 0x0FU))) != 0) {
         return false;
     }
     HAL_Delay(kWriteIdleDelayMs);
-    if (writeAccel(kAccRange, static_cast<uint8_t>(cfg_.accel_range)) != 0) {
+    if (writeAccel(kAccRange, static_cast<uint8_t>(Cfg_.accel_range)) != 0) {
         return false;
     }
 
@@ -383,13 +383,13 @@ bool Bmi088::init() {
     }
 
     // 9) 陀螺仪量程/带宽/功耗模式
-    if (writeGyro(kGyroRange, static_cast<uint8_t>(cfg_.gyro_range)) != 0) {
+    if (writeGyro(kGyroRange, static_cast<uint8_t>(Cfg_.gyro_range)) != 0) {
         return false;
     }
     HAL_Delay(kWriteIdleDelayMs);   // 手册 p.46 Table 12：t_IDLE_wacc ≥ 2 µs
     if (writeGyro(kGyroBandwidth,
                   static_cast<uint8_t>(kGyroBwResetHi |               // 只读位，写 1 与复位值一致
-                                       (cfg_.gyro_odr & kGyroBwMask))) != 0) {
+                                       (Cfg_.gyro_odr & kGyroBwMask))) != 0) {
         return false;
     }
     HAL_Delay(kWriteIdleDelayMs);
@@ -434,7 +434,7 @@ bool Bmi088::startReadGyro() noexcept {
 void Bmi088::onComplete() noexcept {
     // HAL closes the transaction and sets READY before dispatching EOT.
     if (hspi_->State != HAL_SPI_STATE_READY) return;
-    if (HAL_GetTick() - xfer_start_tick_ > cfg_.xfer_timeout_ms) {
+    if (HAL_GetTick() - xfer_start_tick_ > Cfg_.xfer_timeout_ms) {
         onError();
         return;
     }
@@ -500,9 +500,9 @@ StartResult Bmi088::start() {
 ProcessResult Bmi088::process() {
     if (g_active_imu != this) return ProcessResult::Error;
     {
-        IrqGuard guard;
+        IrqGuard Guard;
         if ((xfer_ == Xfer::Accel || xfer_ == Xfer::Gyro) &&
-            HAL_GetTick() - xfer_start_tick_ > cfg_.xfer_timeout_ms) {
+            HAL_GetTick() - xfer_start_tick_ > Cfg_.xfer_timeout_ms) {
             xfer_ = Xfer::Recovering;
         }
         if (xfer_ != Xfer::Recovering && xfer_ != Xfer::Complete) {
@@ -533,11 +533,11 @@ ProcessResult Bmi088::process() {
         xfer_ = Xfer::Idle;
         return ProcessResult::Error;
     }
-    ImuFeedback sample{};
-    sample.sample_time_ms = sample_time_ms_;
-    parseAccel(sample);
-    parseGyro(sample);
-    publish(sample);
+    ImuFeedback Sample{};
+    Sample.sample_time_ms = sample_time_ms_;
+    parseAccel(Sample);
+    parseGyro(Sample);
+    publish(Sample);
     xfer_ = Xfer::Idle;
     return ProcessResult::Updated;
 }

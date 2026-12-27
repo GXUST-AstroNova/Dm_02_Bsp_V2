@@ -11,13 +11,13 @@
  * VOFA+ JustFloat 调试输出：采样帧 + 单行调试文本帧。
  *
  * 用法：
- *   static Vofa dbg;                                    // 默认 USB CDC
- *   static Vofa dbg(&huart1);                           // 串口调试（构造注入）
- *   dbg.add(&some_float_var);                           // 任意标量变量指针
- *   dbg.add(+[]() -> float { return m.Get_Rpm(); });    // 无参取值函数（无捕获 lambda 亦可）
- *   dbg.print("imu ready");                             // [任意上下文] 入队一行调试文本
- *   dbg.printf("rpm=%d err=0x%02X", rpm, err);          // [任意上下文] 格式化入队（不支持 %f）
- *   ...主循环 1 ms 门限: dbg.send();                     // 业务层 Application_Loop 调用
+ *   static Vofa Dbg;                                    // 默认 USB CDC
+ *   static Vofa Dbg(&huart1);                           // 串口调试（构造注入）
+ *   Dbg.add(&some_float_var);                           // 任意标量变量指针
+ *   Dbg.add(+[]() -> float { return m.Get_Rpm(); });    // 无参取值函数（无捕获 lambda 亦可）
+ *   Dbg.print("imu ready");                             // [任意上下文] 入队一行调试文本
+ *   Dbg.printf("rpm=%d err=0x%02X", rpm, err);          // [任意上下文] 格式化入队（不支持 %f）
+ *   ...主循环 1 ms 门限: Dbg.send();                     // 业务层 Application_Loop 调用
  *
  * 后端：构造参数 uart=nullptr 使用 USB CDC；uart!=nullptr 使用该串口：
  *        uart->hdmatx != nullptr（CubeMX 配了 TX DMA）→ HAL_UART_Transmit_DMA，非阻塞；

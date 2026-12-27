@@ -40,7 +40,7 @@ public:
     /** 发送环形队列槽位数；每槽可容纳一帧最大 309B 的裁判帧（位于 .RAM_D2）。 */
     static constexpr std::uint8_t kTxQueueDepth = 4U;
 
-    /** 发送队列/限频/校验统计，可通过 probe().tx 读取。 */
+    /** 发送队列/限频/校验统计，可通过 probe().Tx 读取。 */
     struct TxStats {
         std::uint32_t queued{};        ///< 成功入队的帧数（含之后启动失败的帧）。
         std::uint32_t sent{};          ///< 已通过 HAL_UART_TxCpltCallback 确认发送完成的帧数。
@@ -61,17 +61,17 @@ public:
         std::uint32_t remote_last_rx_ms{}; ///< 最近一次收到有效 21B 键鼠遥控帧的主机时间（ms）；Standard 模式恒为 0。
         std::uint32_t uart_errors{};     ///< UART 错误回调累计次数（含对端/其他 uart 的计数，见 onError）。
         std::uint32_t rearm_errors{};    ///< 接收 DMA 重挂（HAL_UARTEx_ReceiveToIdle_DMA）失败次数。
-        ParserStats parser{};            ///< 帧解析统计：裁判帧/遥控帧数量、CRC/长度错误、重同步字节等。
-        DecodeStats decoder{};           ///< 帧解码统计：Accepted/Unsupported/InvalidLength 计数。
-        TxStats tx{};                    ///< 发送统计：入队、完成、队列满、限频、非法/错误等。
-        RefereeData data{};              ///< 最新解码数据：23 组比赛数据 + UI 交互 + 图传指令 + 键鼠遥控。
+        ParserStats Parser{};            ///< 帧解析统计：裁判帧/遥控帧数量、CRC/长度错误、重同步字节等。
+        DecodeStats Decoder{};           ///< 帧解码统计：Accepted/Unsupported/InvalidLength 计数。
+        TxStats Tx{};                    ///< 发送统计：入队、完成、队列满、限频、非法/错误等。
+        RefereeData Data{};              ///< 最新解码数据：23 组比赛数据 + UI 交互 + 图传指令 + 键鼠遥控。
     };
 
     /**
      * 构造服务：仅向 uart_bsp 注册端口和回调，不启动 DMA；真正启动需调用 init()。
      * 传入 binding 必须来自 bindPort() 或手工保证波特率/模式匹配。
      */
-    explicit RefereeService(RefereePortBinding binding) noexcept;
+    explicit RefereeService(RefereePortBinding Binding) noexcept;
     RefereeService(const RefereeService&) = delete;
     RefereeService& operator=(const RefereeService&) = delete;
     /** 注销 uart_bsp 端口；若本实例为当前活跃服务则中止 RX/TX。 */
@@ -90,7 +90,7 @@ public:
     /**
      * 读取一致快照（内部短暂关中断拷贝全部数据/统计）；业务应每拍调用一次后复用返回值，
      * 不要跨循环保存返回内部引用，也不要在 ISR 中调用。
-     * @return 包含 data、在线时间戳、解析/解码/发送统计的 Probe 值拷贝。
+     * @return 包含 Data、在线时间戳、解析/解码/发送统计的 Probe 值拷贝。
      */
     [[nodiscard]] Probe probe() const noexcept;
     /**
@@ -111,56 +111,56 @@ public:
     // Video link (UART9): 0x0310 only.
     /**
      * 0x0301/0x0100 删除指定图层（delete_type=1）。
-     * @param target 发送者（机器人自身 ID）/接收者（对应选手端 ID）ID。
+     * @param Target 发送者（机器人自身 ID）/接收者（对应选手端 ID）ID。
      * @param layer 图层号 0~9。
-     * @return 成功入队返回 true；图层非法/限频/队列满/非 Standard 链路返回 false（详见 tx 统计）。
+     * @return 成功入队返回 true；图层非法/限频/队列满/非 Standard 链路返回 false（详见 Tx 统计）。
      */
-    bool deleteLayer(InteractionTarget target, std::uint8_t layer) noexcept;
+    bool deleteLayer(InteractionTarget Target, std::uint8_t layer) noexcept;
     /**
      * 0x0301/0x0100 删除全部图层（delete_type=2，layer=0）。
-     * @param target 发送者/接收者 ID。
+     * @param Target 发送者/接收者 ID。
      * @return 成功入队返回 true。
      */
-    bool deleteAllLayers(InteractionTarget target) noexcept;
+    bool deleteAllLayers(InteractionTarget Target) noexcept;
     /**
      * 0x0301 绘制 1/2/5/7 个图形：根据 figures.size() 自动选择 0x0101/0102/0103/0104。
      * 每个 Graphic 按 15B 位域编码；数量不是 1/2/5/7 或字段超范围时返回 false。
-     * @param target 发送者/接收者 ID。
+     * @param Target 发送者/接收者 ID。
      * @param figures 图形列表（span 指向调用方内存，入队时即完成拷贝）。
      * @return 成功入队返回 true。
      */
-    bool drawFigures(InteractionTarget target, std::span<const Graphic> figures) noexcept;
+    bool drawFigures(InteractionTarget Target, std::span<const Graphic> figures) noexcept;
     /**
      * 0x0301/0x0110 绘制字符图形：15B 字符配置 + 30B UTF-16 字符（不足 30B 补零）。
-     * @param target 发送者/接收者 ID。
+     * @param Target 发送者/接收者 ID。
      * @param graphic 字符配置（figure_type 通常为 7=字符；字段超范围失败）。
      * @param utf16le 字符内容原始字节（UTF-16LE），长度 ≤30B；由调用方负责编码。
      * @return 成功入队返回 true。
      */
-    bool drawCharacter(InteractionTarget target, const Graphic& graphic,
+    bool drawCharacter(InteractionTarget Target, const Graphic& graphic,
                        std::span<const std::uint8_t> utf16le) noexcept;
     /**
      * 0x0301/0x0120 哨兵自主决策指令（4B，位定义见 RefereeData.sentry_info）。
-     * @param target 发送者机器人 ID；接收者通常为 0x8080 服务器。
+     * @param Target 发送者机器人 ID；接收者通常为 0x8080 服务器。
      * @param command 原始 u32 指令位域。
      * @return 成功入队返回 true。
      */
-    bool sendSentryCommand(InteractionTarget target, std::uint32_t command) noexcept;
+    bool sendSentryCommand(InteractionTarget Target, std::uint32_t command) noexcept;
     /**
      * 0x0301/0x0121 雷达自主决策指令（13B）。
-     * @param target 发送者机器人 ID；接收者通常为 0x8080 服务器。
+     * @param Target 发送者机器人 ID；接收者通常为 0x8080 服务器。
      * @param command 雷达指令内容（触发易伤/密钥/装甲加固）。
      * @return 成功入队返回 true。
      */
-    bool sendRadarCommand(InteractionTarget target, const RadarCommandData& command) noexcept;
+    bool sendRadarCommand(InteractionTarget Target, const RadarCommandData& command) noexcept;
     /**
      * 0x0301 机器人间自定义通信（子内容 ID 0x0200~0x02FF，内容 ≤112B）。
-     * @param target 发送者/接收者机器人 ID。
+     * @param Target 发送者/接收者机器人 ID。
      * @param sub_id 子内容 ID（0x0200~0x02FF）。
      * @param payload 自定义内容（可为空，最大 112B）。
      * @return 子 ID/长度非法或入队失败返回 false。
      */
-    bool sendRobotToRobot(InteractionTarget target, std::uint16_t sub_id,
+    bool sendRobotToRobot(InteractionTarget Target, std::uint16_t sub_id,
                           std::span<const std::uint8_t> payload) noexcept;
     /**
      * 0x0305 发送小地图雷达/机器人位置数据（48B，≤5Hz）。
@@ -205,7 +205,7 @@ private:
     void onTxComplete(UART_HandleTypeDef* uart) noexcept;
     bool arm() noexcept;
     bool enqueueFrame(std::uint16_t cmd_id, std::span<const std::uint8_t> data) noexcept;
-    bool sendInteraction(std::uint16_t subcommand, InteractionTarget target,
+    bool sendInteraction(std::uint16_t subcommand, InteractionTarget Target,
                          std::span<const std::uint8_t> content) noexcept;
     void startNextTxLocked() noexcept;
     void noteInvalidTx() noexcept;
@@ -218,10 +218,10 @@ private:
     std::uint32_t remote_last_rx_ms_{};    ///< 最近有效 21B 遥控帧时间戳（ms）。
     std::uint32_t uart_errors_{};          ///< UART 错误回调累计计数。
     std::uint32_t rearm_errors_{};         ///< RX DMA 重挂失败累计计数。
-    FrameParser parser_;                   ///< 同一解析器：Standard 解析裁判帧；Video 联解析裁判帧+遥控帧。
-    DecodeStats decoder_{};                ///< 解码统计。
-    TxStats tx_stats_{};                   ///< 发送统计。
-    RefereeData data_{};                   ///< 最新解码数据缓存（ISR 写、probe 临界区读）。
+    FrameParser Parser_;                   ///< 同一解析器：Standard 解析裁判帧；Video 联解析裁判帧+遥控帧。
+    DecodeStats Decoder_{};                ///< 解码统计。
+    TxStats TxStats_{};                    ///< 发送统计。
+    RefereeData Data_{};                   ///< 最新解码数据缓存（ISR 写、probe 临界区读）。
     std::uint8_t tx_head_{};               ///< TX 环形队列头（最早待发/在飞槽位下标）。
     std::uint8_t tx_tail_{};               ///< TX 环形队列尾（下一个空闲槽位下标）。
     std::uint8_t tx_count_{};              ///< 队列中帧数（含在飞帧，0~4）。
