@@ -36,15 +36,32 @@ PositionalPID::PositionalPID(float kp, float ki, float kd, float i_limit, float 
     : PID(kp, ki, kd, i_limit, dt, output_limit) {}
 
 float PositionalPID::Calculate(float target, float measurement) noexcept {
-    if (!valid_ || !std::isfinite(target) || !std::isfinite(measurement)) {
+    return CalculateWithFeedforward(target, measurement, 0.0f);
+}
+
+float PositionalPID::CalculateWithFeedforward(float target, float measurement, float feedforward) noexcept {
+    return CalculateBounded(target, measurement, feedforward, -output_limit_, output_limit_);
+}
+
+float PositionalPID::CalculateBounded(float target, float measurement, float feedforward,
+                                      float lower_limit, float upper_limit) noexcept {
+    if (!valid_ || !std::isfinite(target) || !std::isfinite(measurement) || !std::isfinite(feedforward)) {
+        return output_;
+    }
+    if (std::isnan(lower_limit) || std::isnan(upper_limit) || lower_limit > upper_limit) {
+        return output_;
+    }
+    lower_limit = std::max(lower_limit, -output_limit_);
+    upper_limit = std::min(upper_limit, output_limit_);
+    if (lower_limit > upper_limit) {
         return output_;
     }
     measurement_ = measurement;
     const float error = target - measurement;
     const float derivative = first_step_ ? 0.0f : (error - previous_error_) / dt_;
-    const float pd = kp_ * error + kd_ * derivative;
-    updateIntegral(error * dt_, pd + ki_ * integral_, -output_limit_, output_limit_);
-    output_ = std::clamp(pd + ki_ * integral_, -output_limit_, output_limit_);
+    const float base = kp_ * error + kd_ * derivative + feedforward;
+    updateIntegral(error * dt_, base + ki_ * integral_, lower_limit, upper_limit);
+    output_ = std::clamp(base + ki_ * integral_, lower_limit, upper_limit);
 
     target_ = target;
     previous_error_ = error;
