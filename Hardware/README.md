@@ -46,6 +46,14 @@ bool sendJointTorque(float joint_nm) {
 
 FlySky SBUS 在 UART5 上使用 DMA，`snapshot()` 按值读取同一帧的全部原始通道、丢帧和失控标志，`channel(index)` 按 0 基下标读取归一化至 [-1, 1] 的单通道值。
 
+## 加热器
+
+`TimPwmHeater` 通过 PB1 / TIM3_CH4 输出 1 kHz、高电平有效的 PWM，`init(max_duty_percent)` 以零占空比启动并设置软件上限，`setDutyPercent()` 写入并再次钳制，`forceOff()` 立即撤销就绪状态并拉低引脚。`Heater` 是只包含这四个能力与量测查询的硬件接口，控制律不直接访问定时器寄存器。
+
+`ImuHeaterService` 以 BMI088 温度为反馈驱动一个 `Heater&`，负责 PID、传感器超时、超温与输出故障锁存。目标温度和最大占空比由构造参数给出，PID 参数直接填写在公开成员 `Pid_` 的初始化器中。详细接口、保护语义与接线注意事项见 [加热器硬件说明](Heater/README.md) 和 [IMU 恒温服务说明](../Service/ImuHeater/README.md)。现有示例应用不启动加热，接入时须按具体供电和温升条件配置构造参数并验收。
+
+`Error_Handler` 以及 NMI、HardFault、MemManage、BusFault、UsageFault 会在进入死循环前调用 C ABI 的 `ImuHeater_EmergencyOff()`。正常中断和调试停机不触发它；软件保护不能替代硬件下拉与独立过温保护。
+
 ## 验证
 
 STM32 固件使用根目录的 Debug、Release 预设。实机验收时，对照分析仪核对 FDCAN1/3 的经典帧和 FDCAN2 的 FDF、BRS、1/5 Mbps 位时序及双向反馈。
