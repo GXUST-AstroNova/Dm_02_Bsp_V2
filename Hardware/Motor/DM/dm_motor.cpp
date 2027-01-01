@@ -79,6 +79,7 @@ void DmMotor::setObserveOnly() noexcept {
     IrqGuard Guard;
     observe_only_ = true;
     enabled_ = false;
+    auto_clear_armed_ = false;
 }
 
 bool DmMotor::specialCommand(uint8_t opcode) noexcept {
@@ -91,6 +92,8 @@ bool DmMotor::specialCommand(uint8_t opcode) noexcept {
 
 bool DmMotor::enable() noexcept {
     IrqGuard Guard;
+    if (observe_only_) return false;
+    auto_clear_armed_ = true;
     if (!specialCommand(0xfc)) return false;
     enabled_ = true;
     return true;
@@ -99,6 +102,7 @@ bool DmMotor::enable() noexcept {
 bool DmMotor::disable() noexcept {
     IrqGuard Guard;
     enabled_ = false;
+    auto_clear_armed_ = false;
     if (registration_) cacheTarget({}, torque_limit_);
     return specialCommand(0xfd);
 }
@@ -147,10 +151,30 @@ bool DmMotor::cacheTarget(const MitTarget& target, float limit_nm) noexcept {
 
 SendResult DmMotor::sendAll() noexcept {
     SendResult Result{};
+    const std::uint32_t now = HAL_GetTick();
     for (const auto& entry : motors_) {
         IrqGuard Guard;
         auto* motor = entry.motor;
-        if (!motor || motor->observe_only_ || !motor->enabled_) continue;
+        if (!motor || motor->observe_only_) continue;
+        // 反馈出现故障码后，处于自动清错武装状态的实例由这里自动发送 0xFB；
+        // 清错成功后立即补发 0xFC 重新使能。0xFC 只负责使能，不能清除故障码。
+        if (motor->fault_latched_ && motor->auto_clear_armed_ &&
+            static_cast<std::uint32_t>(now - motor->fault_clear_due_ms_) <
+                (1U << 31)) {
+            ++Result.attempted_frames;
+            const bool cleared = motor->specialCommand(0xfb);
+            if (cleared) {
+                ++Result.queued_frames;
+                ++Result.attempted_frames;
+                if (motor->specialCommand(0xfc)) {
+                    ++Result.queued_frames;
+                    motor->enabled_ = true;
+                }
+            }
+            // 不论本次发送是否成功都节流，避免持续故障时每个反馈帧都重发。
+            motor->fault_clear_due_ms_ = now + kFaultClearRetryMs;
+        }
+        if (!motor->enabled_) continue;
         ++Result.attempted_frames;
         Result.queued_frames += motor_can::enqueue(motor->bus_, entry.command_id, motor->payload_, entry.fd_brs);
     }
@@ -187,8 +211,15 @@ void DmMotor::receive(const motor_can::Payload& data) noexcept {
     Feedback_.torque_nm = decode(((data[4] & 15) << 8) | data[5], t_max_, 4095);
     Feedback_.last_rx_ms = HAL_GetTick();
     Feedback_.valid = true;
-    if ((data[0] >> 4) >= 8) {
+    // 高四位是状态/错误码；只有故障码才撤销当前输出并触发自动清错。
+    if ((data[0] >> 4) >= 8U) {
         enabled_ = false;
         cacheTarget({}, torque_limit_);
+        if (!fault_latched_) {
+            fault_latched_ = true;
+            fault_clear_due_ms_ = HAL_GetTick();
+        }
+    } else {
+        fault_latched_ = false;
     }
 }

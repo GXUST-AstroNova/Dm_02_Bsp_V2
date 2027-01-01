@@ -65,6 +65,7 @@ private:
 
     FDCAN_HandleTypeDef* const bus_;
     static constexpr uint16_t kNoPreset = 0xffff;
+    static constexpr std::uint32_t kFaultClearRetryMs = 1000U;
     const uint16_t preset_command_id_ = kNoPreset;
     const uint16_t preset_feedback_id_ = kNoPreset;
     const float t_max_;
@@ -74,5 +75,9 @@ private:
     float last_position_rad_{};
     bool enabled_{};
     bool observe_only_{};
+    // enable() 后保持自动清错武装，直到 disable() 或 setObserveOnly()。
+    bool auto_clear_armed_{};
+    // 最近一帧反馈仍是故障码。首次进入故障时立即安排清错，此后按周期节流重试。
+    bool fault_latched_{};
+    std::uint32_t fault_clear_due_ms_{};
 };
-
