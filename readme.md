@@ -10,6 +10,7 @@
 - 电机：达妙电机及大疆 M3508 驱动，基于 FDCAN 收发。
 - 传感器与输入：BMI088 IMU、FlySky SBUS 接收器。
 - 其他硬件：W25Q Flash、WS2812 LED、PWM 蜂鸣器，以及 UART、FDCAN 基础接口。
+- 热管理：PB1 / TIM3_CH4 PWM 加热器及 IMU 恒温服务。
 - 控制与调试：PID、滑模控制组件、VOFA 数据发送，以及 Fusion 姿态融合库。
 
 具体接口和总线配置见 [硬件接口说明](Hardware/README.md)，分层设计见 [设计思路](设计思路.md)。各模块的实际启用情况请以应用代码和 CubeMX 配置为准。
@@ -27,7 +28,8 @@
 | W25Q Flash | 提供驱动；OCTOSPI2 配置为四线模式。 |
 | 遥控器 | 提供 FlySky SBUS 接收支持；UART5 配置为 100000 baud、偶校验、2 位停止位，并配置接收 DMA。 |
 | 串口调试 | UART9 配置为 921600 baud，收发均配置 DMA；当前示例用于 VOFA。UART7、USART1、USART3、USART10 也已配置。 |
-| LED 与蜂鸣器 | 提供 WS2812 和 PWM 蜂鸣器组件；SPI6 配置为仅发送主机，TIM3 CH4 与 TIM12 CH2 配置为 PWM 输出。 |
+| LED 与蜂鸣器 | 提供 WS2812 和 PWM 蜂鸣器组件；SPI6 配置为仅发送主机，TIM12 CH2 配置为 PWM 输出。 |
+| 加热器 | 提供 PB1 / TIM3_CH4 PWM 驱动和 IMU 恒温服务；TIM3 CH4 配置为 1 kHz PWM，示例应用默认不启动加热。 |
 | USB | CubeMX 配置了 USB Device CDC 和全速设备接口。 |
 
 具体引脚、参数及启动方式以 [CubeMX 配置](Dm_02_Bsp_V2.ioc)、生成代码和各模块文档为准；电机总线细节见 [硬件接口说明](Hardware/README.md)。

@@ -41,6 +41,13 @@ public:
     PositionalPID(float kp, float ki, float kd, float i_limit, float dt,
                   float output_limit = unlimited) noexcept;
     float Calculate(float target, float measurement) noexcept;
+    // 前馈与 PID 输出同单位，一并计入输出限幅和抗积分饱和。
+    float CalculateWithFeedforward(float target, float measurement, float feedforward) noexcept;
+    // 单边/非对称输出限幅：显式上下限先与 ±output_limit 取交集，积分抗饱和也使用同一区间。
+    // 上下限可为 ±inf，但不能为 NaN，且 lower_limit <= upper_limit；非法参数或非有限输入
+    // 保留上次输出、目标和历史状态。前馈同样计入限幅与积分抗饱和。
+    float CalculateBounded(float target, float measurement, float feedforward,
+                           float lower_limit, float upper_limit) noexcept;
     float Calculate(float measurement) noexcept;
 };
 

@@ -1,5 +1,6 @@
 add_subdirectory(Motor)
 add_subdirectory(Imu)
+add_subdirectory(Heater)
 
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     bsp/hfdcan_bsp.cpp bsp/uart_bsp.cpp
