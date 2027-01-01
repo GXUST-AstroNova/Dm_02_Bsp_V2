@@ -79,7 +79,8 @@ void DmMotor::setObserveOnly() noexcept {
     IrqGuard Guard;
     observe_only_ = true;
     enabled_ = false;
-    auto_clear_armed_ = false;
+    enable_heartbeat_armed_ = false;
+    enable_heartbeat_due_ms_ = 0U;
 }
 
 bool DmMotor::specialCommand(uint8_t opcode) noexcept {
@@ -93,7 +94,9 @@ bool DmMotor::specialCommand(uint8_t opcode) noexcept {
 bool DmMotor::enable() noexcept {
     IrqGuard Guard;
     if (observe_only_) return false;
-    auto_clear_armed_ = true;
+    // 调用过 enable() 就进入周期使能，即使本次命令因发送队列满等原因未能入队。
+    enable_heartbeat_armed_ = true;
+    enable_heartbeat_due_ms_ = HAL_GetTick() + kEnableHeartbeatMs;
     if (!specialCommand(0xfc)) return false;
     enabled_ = true;
     return true;
@@ -102,7 +105,9 @@ bool DmMotor::enable() noexcept {
 bool DmMotor::disable() noexcept {
     IrqGuard Guard;
     enabled_ = false;
-    auto_clear_armed_ = false;
+    // 显式失能停止周期使能；再次调用 enable() 才会重新开启。
+    enable_heartbeat_armed_ = false;
+    enable_heartbeat_due_ms_ = 0U;
     if (registration_) cacheTarget({}, torque_limit_);
     return specialCommand(0xfd);
 }
@@ -156,23 +161,31 @@ SendResult DmMotor::sendAll() noexcept {
         IrqGuard Guard;
         auto* motor = entry.motor;
         if (!motor || motor->observe_only_) continue;
-        // 反馈出现故障码后，处于自动清错武装状态的实例由这里自动发送 0xFB；
-        // 清错成功后立即补发 0xFC 重新使能。0xFC 只负责使能，不能清除故障码。
-        if (motor->fault_latched_ && motor->auto_clear_armed_ &&
+        // 反馈帧不携带“使能成功”状态。曾调用过 enable() 的电机每秒无条件
+        // 重发一次 0xFC；不等待反馈，也不因某帧的电机状态高四位停止。
+        // 仍处于自动使能状态时，故障反馈触发自动清错（0xFB）：先清错再立即
+        // 补发 0xFC。故障未消失则按 kFaultClearRetryMs 节流重试，避免每帧
+        // 反馈都往总线灌清错命令。
+        if (motor->fault_latched_ && motor->enable_heartbeat_armed_ &&
             static_cast<std::uint32_t>(now - motor->fault_clear_due_ms_) <
                 (1U << 31)) {
             ++Result.attempted_frames;
-            const bool cleared = motor->specialCommand(0xfb);
-            if (cleared) {
+            if (motor->specialCommand(0xfb)) {
                 ++Result.queued_frames;
-                ++Result.attempted_frames;
-                if (motor->specialCommand(0xfc)) {
-                    ++Result.queued_frames;
-                    motor->enabled_ = true;
-                }
+                // 清错成功后立即补发 0xFC：把周期使能的到期时间提前到本拍。
+                motor->enable_heartbeat_due_ms_ = now;
             }
-            // 不论本次发送是否成功都节流，避免持续故障时每个反馈帧都重发。
             motor->fault_clear_due_ms_ = now + kFaultClearRetryMs;
+        }
+        if (motor->enable_heartbeat_armed_ &&
+            static_cast<std::uint32_t>(now - motor->enable_heartbeat_due_ms_) <
+                (1U << 31)) {
+            ++Result.attempted_frames;
+            if (motor->specialCommand(0xfc)) {
+                ++Result.queued_frames;
+                motor->enabled_ = true;
+            }
+            motor->enable_heartbeat_due_ms_ = now + kEnableHeartbeatMs;
         }
         if (!motor->enabled_) continue;
         ++Result.attempted_frames;
